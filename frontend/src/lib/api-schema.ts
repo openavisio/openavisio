@@ -393,6 +393,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{patient_id}/documents/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Document Run
+         * @description Three columns and no decryption: the sidebar asks this on every Patient page.
+         */
+        get: operations["get_document_run_api_patients__patient_id__documents_run_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{patient_id}/documents/upload": {
         parameters: {
             query?: never;
@@ -921,6 +941,45 @@ export interface paths {
         post?: never;
         /** Delete Einstufung */
         delete: operations["delete_einstufung_api_einstufungen__einstufung_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/patients/{patient_id}/feststellungen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Feststellungen
+         * @description Newest first by valid_from: a Bescheid often takes effect retroactively (ADR 065).
+         */
+        get: operations["list_feststellungen_api_patients__patient_id__feststellungen_get"];
+        put?: never;
+        /** Create Feststellung */
+        post: operations["create_feststellung_api_patients__patient_id__feststellungen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feststellungen/{feststellung_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Feststellung */
+        put: operations["update_feststellung_api_feststellungen__feststellung_id__put"];
+        post?: never;
+        /** Delete Feststellung */
+        delete: operations["delete_feststellung_api_feststellungen__feststellung_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3010,7 +3069,7 @@ export interface components {
         /** Body_upload_document_api_patients__patient_id__documents_upload_post */
         Body_upload_document_api_patients__patient_id__documents_upload_post: {
             /** File */
-            file: string;
+            file: string[];
             /** Description */
             description?: string | null;
             /** Type */
@@ -3960,6 +4019,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Updated At */
+            updated_at: string | null;
         };
         /**
          * DocumentInsightsDto
@@ -3990,6 +4051,24 @@ export interface components {
              * @default 0
              */
             recommendations: number;
+        };
+        /**
+         * DocumentRunDto
+         * @description The run of uploads being processed, or the latest one: counts only, for every page to poll.
+         */
+        DocumentRunDto: {
+            /** Started At */
+            started_at: string | null;
+            /** Total */
+            total: number;
+            /** In Progress */
+            in_progress: number;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number;
+            /** To Review */
+            to_review: number;
         };
         /** DoseDto */
         DoseDto: {
@@ -4287,6 +4366,104 @@ export interface components {
             correspondent_id?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /** FeststellungCreateRequest */
+        FeststellungCreateRequest: {
+            /** Gdb */
+            gdb?: number | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /**
+             * Merkzeichen
+             * @default []
+             */
+            merkzeichen?: ("G" | "aG" | "H" | "B" | "Bl" | "Gl" | "TBl" | "RF" | "1. Kl.")[];
+            /**
+             * Impairments
+             * @default []
+             */
+            impairments?: string[];
+            /** Ausweis Valid Until */
+            ausweis_valid_until?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Authority */
+            authority?: string | null;
+            /** File Reference */
+            file_reference?: string | null;
+            /** Document Reference Id */
+            document_reference_id?: string | null;
+        };
+        /** FeststellungDto */
+        FeststellungDto: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Patient Id
+             * Format: uuid
+             */
+            patient_id: string;
+            /** Gdb */
+            gdb: number | null;
+            /** Valid From */
+            valid_from: string | null;
+            /** Valid Until */
+            valid_until: string | null;
+            /** Merkzeichen */
+            merkzeichen: string[];
+            /** Impairments */
+            impairments: string[];
+            /** Ausweis Valid Until */
+            ausweis_valid_until: string | null;
+            /** Note */
+            note: string | null;
+            /** Authority */
+            authority: string | null;
+            /** File Reference */
+            file_reference: string | null;
+            /** Source */
+            source: string;
+            /** Document Reference Id */
+            document_reference_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** FeststellungUpdateRequest */
+        FeststellungUpdateRequest: {
+            /** Gdb */
+            gdb?: number | null;
+            /** Valid From */
+            valid_from?: string | null;
+            /** Valid Until */
+            valid_until?: string | null;
+            /**
+             * Merkzeichen
+             * @default []
+             */
+            merkzeichen?: ("G" | "aG" | "H" | "B" | "Bl" | "Gl" | "TBl" | "RF" | "1. Kl.")[];
+            /**
+             * Impairments
+             * @default []
+             */
+            impairments?: string[];
+            /** Ausweis Valid Until */
+            ausweis_valid_until?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Authority */
+            authority?: string | null;
+            /** File Reference */
+            file_reference?: string | null;
+            /** Document Reference Id */
+            document_reference_id?: string | null;
         };
         /** FirstPatientConfig */
         FirstPatientConfig: {
@@ -5975,6 +6152,8 @@ export interface components {
             decision?: {
                 [key: string]: unknown;
             } | null;
+            /** Birth Date */
+            birth_date?: string | null;
         };
     };
     responses: never;
@@ -6906,6 +7085,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentDto"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_document_run_api_patients__patient_id__documents_run_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentRunDto"];
                 };
             };
             /** @description Validation Error */
@@ -8150,6 +8362,136 @@ export interface operations {
             header?: never;
             path: {
                 einstufung_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feststellungen_api_patients__patient_id__feststellungen_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeststellungDto"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_feststellung_api_patients__patient_id__feststellungen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeststellungCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeststellungDto"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_feststellung_api_feststellungen__feststellung_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feststellung_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeststellungUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeststellungDto"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_feststellung_api_feststellungen__feststellung_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feststellung_id: string;
             };
             cookie?: never;
         };

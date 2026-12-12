@@ -93,6 +93,10 @@ _Avoid_: full-text search, semantic search, document chat
 An uploaded medical file (PDF, image, scan). The source of truth from which clinical data is extracted. Processed through the AI pipeline to produce structured clinical data. Key metadata: `issued_date` (the date printed on the document, populated by the Processing Pipeline, overridable by the User) and `correspondent` (the issuing entity — see Correspondent).
 _Avoid_: DocumentReference, record, file, attachment
 
+**U-Heft**:
+The Kinderuntersuchungsheft, the yellow booklet in which paediatricians record the statutory check-ups U1 to U9 and J1. It is a Document like any other, recognised by its classification, and only a new source for what the record already holds: the measurements of each check-up become Measurements, each check-up done becomes an Event closed as done with the practice from its stamp, the measurements at birth become Measurements dated on the birth date, a free-text finding or referral goes the usual way as a Diagnosis or Recommendation, and the birth date is proposed when the Patient has none or a different one. The developmental checkboxes are not taken over: their items come from an age-normed checklist, and as data they would be the age comparison an Ability never makes (ADR 063). They stay in the Document text, where search and the AI Health Assistant can quote them. OpenAvisio shows no percentiles and computes no due dates for check-ups. Uploading the grown booklet again drops every proposal that matches the record exactly. See ADR 066. UI term in German: "Gelbes Heft".
+_Avoid_: Vorsorgeheft, check-up record, Impfpass (vaccinations are a different booklet and not in scope)
+
 **Proposal**:
 Something the Processing Pipeline read out of a Document that no User has decided on yet: a Diagnosis, a Medication, a Measurement or Lab Result, an Event, or the Document's own date, kind and Correspondent. A Proposal is not part of the record. A User accepts, changes or rejects it, and a Document counts as verified once none of its Proposals is open.
 _Avoid_: suggestion, extraction result, candidate
@@ -109,6 +113,8 @@ _Avoid_: sender, provider, issuer, source
 A medical condition or disease attributed to a Patient. Extracted from Documents or entered manually.
 
 Only a condition a Document states of the Patient becomes a Diagnosis. A relative's condition (family history), a ruled-out one, and a question on a form all name a condition without stating it, and none of them becomes one. A **suspected** Diagnosis ("V.a.", "Verdacht auf") does become one, marked as suspected: to a family the suspicion is often the reason for the next appointment, so it must not vanish, and it must not read like a diagnosis a clinician made. A later Document stating the condition removes the mark; a later suspicion never puts it back on a stated Diagnosis.
+
+A laboratory report states measured values and never yields a Diagnosis, whatever a value or a legend suggests. A genetic report (humangenetischer Befund) also comes from a laboratory, but it is where the diagnosis is made, so it is a Document kind of its own and its finding is proposed as a Diagnosis. UI term in German: "Genetischer Befund".
 _Avoid_: Condition, problem, issue
 
 **Medication**:
@@ -199,7 +205,7 @@ _Avoid_: cost, bill, invoice (as the entity name), receipt, claim, charge, budge
 #### Insurance
 
 **Kassenbescheid**:
-A written decision by a Krankenkasse or Pflegekasse on something a Caregiver applied for — a Kostenübernahme, a Pflegegrad. It is a Document like any other, distinguished by carrying a **Rechtsbehelfsbelehrung**: the formulaic paragraph stating that the decision can be objected to and within what period. That paragraph, not the outcome of the decision, is what OpenAvisio reacts to. Whether a decision is good or bad news is not readable from the letter: a Pflegegrad granted below the one applied for is printed as an approval, and only someone who knows the application can tell the difference.
+A written decision by a Krankenkasse or Pflegekasse on something a Caregiver applied for — a Kostenübernahme, a Pflegegrad. It is a Document like any other, distinguished by carrying a **Rechtsbehelfsbelehrung**: the formulaic paragraph stating that the decision can be objected to and within what period. That paragraph, not the outcome of the decision, is what OpenAvisio reacts to. A Feststellungsbescheid from a Versorgungsamt carries the same paragraph and is treated the same way (ADR 065). Whether a decision is good or bad news is not readable from the letter: a Pflegegrad granted below the one applied for is printed as an approval, and only someone who knows the application can tell the difference.
 _Avoid_: rejection letter, denial, Ablehnung (a decision may well be favourable), insurance document (that is the wider category of insurer post)
 
 **Einstufung**:
@@ -214,8 +220,16 @@ The level a Pflegekasse assigns to a Patient, 1 to 5, following from the total p
 OpenAvisio records what a Pflegegrad is and shows where the points sit between the statutory thresholds. It states no benefit amounts and no entitlements: those change by statute, depend on circumstances not visible in the record, and a wrong figure costs the Caregiver money. See ADR 042.
 _Avoid_: care level, grade, Pflegestufe
 
+**Feststellung**:
+The determination of a Patient's Grad der Behinderung by a Versorgungsamt, recorded as one entry per Feststellungsbescheid: the GdB, the date it takes effect, an end date when it is befristet, the Merkzeichen, the Funktionsbeeinträchtigungen as the Bescheid lists them, the date the Schwerbehindertenausweis is valid until, and the Bescheid it came from. A Patient's current GdB is their most recent Feststellung. Kept apart from the Einstufung: they share dates and an authority, not their content. The only reminder it raises is for the Ausweis, whose renewal the family applies for. Entered by hand or proposed from the Bescheid and confirmed by a User. See ADR 065.
+_Avoid_: Schwerbehinderung (that starts at GdB 50), Ausweis (a date on the Feststellung), disability status
+
+**Grad der Behinderung (GdB)**:
+The level a Versorgungsamt assigns, 20 to 100 in steps of ten. An attribute of a Feststellung, empty while an application is pending or after a refusal. From 50 the Patient is schwerbehindert, a line fixed in law and the only thing OpenAvisio derives from it; no amounts, no allowances, no Nachteilsausgleiche. Untranslated, like Pflegegrad. A **Merkzeichen** is one of the nine codes of § 3 SchwbAwV (G, aG, H, B, Bl, Gl, TBl, RF, 1. Kl.), shown with its short legal meaning and nothing that follows from it.
+_Avoid_: disability degree, Behinderungsgrad, Schwerbehindertengrad
+
 **Widerspruch**:
-A Caregiver's formal objection to a Kassenbescheid, and the **Widerspruch Deadline** is the last date on which it can be raised. The word stays untranslated in English text and UI: "appeal" and "objection" each mean something adjacent, and the Caregiver is looking for the word printed on the letter in front of them.
+A Caregiver's formal objection to a Kassenbescheid or Feststellungsbescheid, and the **Widerspruch Deadline** is the last date on which it can be raised. The word stays untranslated in English text and UI: "appeal" and "objection" each mean something adjacent, and the Caregiver is looking for the word printed on the letter in front of them.
 
 The Deadline is the point of the concept. It is not printed on the letter — the letter gives a decision date and a period, and the end date follows by calculation, so it is always OpenAvisio's arithmetic and is labelled as such. It surfaces as an Event of category deadline, proposed from the Kassenbescheid and confirmed when the User verifies that Document. Missing it makes the decision final, which is why it is announced twice and well ahead, and why "when in doubt, object early" is part of what is shown: objecting too early costs nothing.
 

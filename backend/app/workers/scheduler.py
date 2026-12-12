@@ -106,7 +106,8 @@ def event_reminder_scheduler():
         # A Widerspruch is written in an evening, so 14 and 3 days. An expiring
         # Einstufung needs a follow-up application and a fresh assessment, which take
         # months, so 90 and 30 (ADR 042) — hence the lead depends on where the
-        # deadline came from, not on its category alone.
+        # deadline came from, not on its category alone. The Ausweis renewal gets the
+        # same lead (ADR 065).
         LEAD_HOURS = {"deadline": [14 * 24, 3 * 24]}
         EXPIRY_LEAD = [90 * 24, 30 * 24]
         DEFAULT_LEAD = [24]
@@ -123,7 +124,7 @@ def event_reminder_scheduler():
 
             to_remind = []
             for e in events:
-                stages = (EXPIRY_LEAD if e.purpose == "einstufung_expiry"
+                stages = (EXPIRY_LEAD if e.purpose in ("einstufung_expiry", "ausweis_expiry")
                           else LEAD_HOURS.get(e.category, DEFAULT_LEAD))
                 if not e.start_at or e.reminder_stage >= len(stages):
                     continue

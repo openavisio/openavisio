@@ -15,7 +15,6 @@ from app.core.encryption import decrypt_document, decrypt_str, encrypt_str
 from app.core.patient_keys import get_patient_kek
 from app.core.storage import get_storage
 from app.models.development import LABELS as DEV_LABELS, Ability, AbilityObservation
-from app.models.einstufung import Einstufung
 from app.models.intake import HistoryFact, IntakeForm
 from app.models.patient import Patient
 from app.models.user import User
@@ -29,7 +28,7 @@ PASSAGES_PER_QUESTION = 2
 
 # where the record line's entry can be changed, for the offer after a correction
 _SEGMENTS = {
-    "medication": "medications", "condition": "conditions", "ability": "development", "test_attempt": "development", "appointment": "calendar",
+    "medication": "medications", "condition": "conditions", "ability": "development", "test_attempt": "development", "feststellung": "einstufung", "einstufung": "einstufung", "appointment": "calendar",
     "lab": "lab-results", "care_note": "care-notes", "carer_update": "carer-updates",
 }
 
@@ -56,19 +55,13 @@ async def _ocr(form: IntakeForm, data: bytes) -> str:
 
 async def record_entries(patient_id: uuid.UUID, db: AsyncSession, lang: str) -> list[dict]:
     """The record as numbered entries: {id, text, segment, fact}. The same lines the chat
-    reads, plus who the Patient is and their Einstufungen, which a form asks for."""
+    reads, plus who the Patient is, which a form asks for."""
     L = chat._LABELS[lang]
     by_label = {v: k for k, v in L.items() if isinstance(v, str)}
     lines: list[tuple[str, str | None, HistoryFact | None]] = []
 
     p = (await db.execute(select(Patient).where(Patient.id == patient_id))).scalar_one()
     lines.append((chat._line("Patient", p.birth_date, f"{p.given_name} {p.family_name}", p.gender), None, None))
-    for e in (await db.execute(select(Einstufung).where(
-            Einstufung.patient_id == patient_id, Einstufung.is_deleted == False)  # noqa: E712
-            .order_by(Einstufung.valid_from.desc().nullslast()))).scalars().all():
-        lines.append((chat._line("Einstufung", e.valid_from, f"Pflegegrad {e.pflegegrad}" if e.pflegegrad else None,
-                                 e.authority, f"{L['until']} {e.valid_until}" if e.valid_until else None),
-                      "einstufung", None))
 
     record, _ = await chat._structured_context(patient_id, db, lang)
     for line in record:

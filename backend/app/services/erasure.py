@@ -21,6 +21,7 @@ from app.models.diary import DiaryEntry, DiaryTemplate
 from app.models.document import DocumentReference
 from app.models.group import GroupMembership
 from app.models.einstufung import Einstufung
+from app.models.feststellung import Feststellung
 from app.models.emergency_plan import EmergencyPlan
 from app.models.care_notes import CareNotes
 from app.models.carer_update import CarerUpdate
@@ -83,7 +84,7 @@ async def erase_patient(
     obs_ids     = await _collect(Observation, Observation.patient_id)
     inc_ids     = await _collect(Incident, Incident.patient_id)
     exp_ids     = await _collect(Expense, Expense.patient_id)
-    einst_ids   = await _collect(Einstufung, Einstufung.patient_id)
+    einst_ids   = await _collect(Einstufung, Einstufung.patient_id) + await _collect(Feststellung, Feststellung.patient_id)
     carer_ids   = await _collect(CarerUpdate, CarerUpdate.patient_id)
     dose_ids    = await _collect(Dose, Dose.patient_id)
     dev_ids     = (await _collect(AbilityObservation, AbilityObservation.patient_id)
@@ -115,6 +116,7 @@ async def erase_patient(
     await db.execute(delete(Expense).where(Expense.patient_id == patient_id))
     # a decision about a named person's care need is theirs (ADR 042)
     await db.execute(delete(Einstufung).where(Einstufung.patient_id == patient_id))
+    await db.execute(delete(Feststellung).where(Feststellung.patient_id == patient_id))  # ADR 065
     await db.execute(delete(EmergencyPlan).where(EmergencyPlan.patient_id == patient_id))
     await db.execute(delete(CareNotes).where(CareNotes.patient_id == patient_id))
     await db.execute(delete(CarerUpdate).where(CarerUpdate.patient_id == patient_id))

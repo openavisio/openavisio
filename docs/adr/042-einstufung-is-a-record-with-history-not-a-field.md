@@ -35,4 +35,4 @@ Scope is Pflegegrad only. The Grad der Behinderung is the obvious sibling and is
 - The statutory numbers this leans on (grade thresholds, module weights) are stated in one place in the backend so they can be checked against the law rather than hunted through the code.
 - Patient Erasure cascades Einstufungen: they are decisions about a named person's care need.
 
-See also ADR 041 (Widerspruch deadline, whose Kassenbescheid this reads from), ADR 028 and ADR 029 (why tables and vocabulary are the code's job), and #233 for the GdB.
+See also ADR 041 (Widerspruch deadline, whose Kassenbescheid this reads from), ADR 028 and ADR 029 (why tables and vocabulary are the code's job), and ADR 065 for the GdB (#233).

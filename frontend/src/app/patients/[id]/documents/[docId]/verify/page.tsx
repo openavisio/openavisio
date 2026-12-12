@@ -7,7 +7,7 @@ import { AiNotice } from "@/components/AiNotice";
 
 export default async function VerifyPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
-  const [, doc] = await Promise.all([
+  const [patient, doc] = await Promise.all([
     getPatient(id).catch(() => null),
     getDocumentDetail(docId).catch(() => null),
   ]);
@@ -25,7 +25,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ id: str
         current="Verify"
       />
 
-      <VerifyForm docId={docId} patientId={id} extractionJson={doc.extraction_json} contentType={doc.content_type ?? ""} extractedText={doc.extracted_text ?? null} />
+      <VerifyForm docId={docId} patientId={id} extractionJson={doc.extraction_json} contentType={doc.content_type ?? ""} extractedText={doc.extracted_text ?? null} birthDate={patient?.birth_date ?? null} />
       <AiNotice />
 
     </AppLayout>

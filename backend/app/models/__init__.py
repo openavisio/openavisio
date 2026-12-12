@@ -10,6 +10,7 @@ from app.models.medication import MedicationStatement
 from app.models.document import DocumentReference
 from app.models.incident import Incident
 from app.models.einstufung import Einstufung
+from app.models.feststellung import Feststellung
 from app.models.emergency_plan import EmergencyPlan
 from app.models.care_notes import CareNotes
 from app.models.carer_update import CarerUpdate
@@ -61,6 +62,7 @@ __all__ = [
     "AbilityObservation",
     "TestAttempt",
     "Einstufung",
+    "Feststellung",
     "EmergencyPlan",
     "CareNotes",
     "CarerUpdate",

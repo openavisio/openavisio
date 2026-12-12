@@ -23,6 +23,7 @@ from app.routers import (
     documents,
     proposals,
     einstufungen,
+    feststellungen,
     emergency_plan,
     care_notes,
     carer_updates,
@@ -85,6 +86,7 @@ app.include_router(proposals.router, prefix="/api", tags=["proposals"])
 app.include_router(incidents.router, prefix="/api", tags=["incidents"])
 app.include_router(development.router, prefix="/api", tags=["development"])
 app.include_router(einstufungen.router, prefix="/api", tags=["einstufungen"])
+app.include_router(feststellungen.router, prefix="/api", tags=["feststellungen"])
 app.include_router(emergency_plan.router, prefix="/api", tags=["emergency-plan"])
 app.include_router(care_notes.router, prefix="/api", tags=["care-notes"])
 app.include_router(carer_updates.router, prefix="/api", tags=["carer-updates"])

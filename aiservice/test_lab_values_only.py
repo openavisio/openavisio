@@ -43,6 +43,15 @@ def test_other_document_types_are_untouched():
     assert len(e["medications"]) == 2
 
 
+def test_genetic_report_keeps_its_diagnosis():
+    """A humangenetischer Befund comes from a laboratory and is where the
+    diagnosis is made, so it has a type of its own that the guard leaves alone."""
+    from classification import CLASSIFICATION_PROMPT
+    assert "genetic_report" in CLASSIFICATION_PROMPT
+    assert "genetic_report" not in extraction._VALUES_ONLY_TYPES
+    assert len(_run("genetic_report")["diagnoses"]) == 3
+
+
 def test_no_document_type_is_untouched():
     """Classification can fail or be skipped; that must not silently strip a
     letter's diagnoses."""

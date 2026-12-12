@@ -32,6 +32,7 @@ import { Fragment, useEffect, useState } from "react"
 import { PATIENT_SECTIONS } from "@/lib/patientSections"
 import { getPatient } from "@/lib/api"
 import { useTheme } from "next-themes"
+import { DocumentRunBadge } from "./DocumentRunStatus"
 import { useHighContrast } from "@/components/providers/HighContrastProvider"
 import { signOut } from "next-auth/react"
 import { useTranslations } from "next-intl"
@@ -189,9 +190,10 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
                           return (
                             <SidebarMenuItem key={segment}>
                               <SidebarMenuButton asChild isActive={pathname.startsWith(href)} tooltip={tp(key)}>
-                                <Link href={href}>
+                                <Link href={href} className="relative">
                                   <Icon className={textTint(tint)} />
                                   <span>{tp(key)}</span>
+                                  {segment === "documents" && <DocumentRunBadge patientId={patientId} dot />}
                                 </Link>
                               </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -226,6 +228,7 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
                               <Link href={href}>
                                 <Icon className={textTint(tint)} />
                                 <span>{tp(key)}</span>
+                                {segment === "documents" && <DocumentRunBadge patientId={patientId} />}
                               </Link>
                             </SidebarMenuSubButton>
                           </SidebarMenuSubItem>
@@ -305,8 +308,12 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-              {resolvedTheme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
-              <span>{resolvedTheme === "dark" ? t("LightMode") : t("DarkMode")}</span>
+              {/* both rendered, the class on <html> picks one: the server does not know the
+                  theme, and a branch on resolvedTheme broke hydration in dark mode */}
+              <Sun className="hidden size-4 dark:block" />
+              <Moon className="size-4 dark:hidden" />
+              <span className="hidden dark:inline">{t("LightMode")}</span>
+              <span className="dark:hidden">{t("DarkMode")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

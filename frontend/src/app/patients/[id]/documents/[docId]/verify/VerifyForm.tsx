@@ -15,6 +15,7 @@ interface Props {
   extractionJson: ExtractionJson;
   contentType: string;
   extractedText?: string | null;
+  birthDate?: string | null;
 }
 
 function useSelectionSet(length: number) {
@@ -30,7 +31,7 @@ function toggle(setFn: React.Dispatch<React.SetStateAction<Set<number>>>, index:
   });
 }
 
-export function VerifyForm({ docId, patientId, extractionJson, contentType, extractedText }: Props) {
+export function VerifyForm({ docId, patientId, extractionJson, contentType, extractedText, birthDate }: Props) {
   const router = useRouter();
   // ponytail: only the deadline block is translated; the rest of this form is still
   // hard-coded English and predates the i18n setup. Widening that is its own change.
@@ -82,6 +83,10 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
     setEditedDecision((prev) => ({ ...prev, [key]: value }));
   }
 
+  // a U-Heft names the birth date; the pipeline drops it when it matches (ADR 066)
+  const [editedBirthDate, setEditedBirthDate] = useState(extractionJson.birth_date ?? "");
+  const [birthDateSelected, setBirthDateSelected] = useState(true);
+
   const [editingDx, setEditingDx] = useState<number | null>(null);
   const [editingMed, setEditingMed] = useState<number | null>(null);
   const [editingMeasurement, setEditingMeasurement] = useState<number | null>(null);
@@ -98,6 +103,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
     appointments.length > 0 ||
     recommendations.length > 0 ||
     hasDeadline ||
+    Boolean(extractionJson.birth_date) ||
     extractionJson.summary;
 
   // OCR text panel — open by default when there's nothing to verify.
@@ -117,6 +123,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
           appointments: editedAppts.filter((_, i) => selectedAppts.has(i)),
           recommendations: editedRecs.filter((_, i) => selectedRecs.has(i)),
           decision: hasDeadline && decisionSelected ? editedDecision : null,
+          birth_date: extractionJson.birth_date && birthDateSelected && editedBirthDate ? editedBirthDate : null,
         });
         // push re-fetches the (dynamic) list route; a following refresh() would
         // keep the transition pending and hang the "Saving…" button.
@@ -194,6 +201,30 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
             </div>
           </div>
         </div>
+      )}
+
+      {extractionJson.birth_date && (
+        <SelectionSection title={t("BirthDate")}>
+          <div className={`flex items-start gap-3 ${birthDateSelected ? "" : "opacity-40"}`}>
+            <input
+              type="checkbox"
+              checked={birthDateSelected}
+              onChange={() => setBirthDateSelected((v) => !v)}
+              className="mt-2 h-4 w-4 rounded border-input accent-primary shrink-0"
+              aria-label={t("BirthDate")}
+            />
+            <div className="space-y-1 text-sm">
+              <input
+                type="date"
+                value={editedBirthDate}
+                onChange={(e) => setEditedBirthDate(e.target.value)}
+                className="border rounded px-2 py-1 bg-background"
+                aria-label={t("BirthDate")}
+              />
+              <p className="text-muted-foreground">{birthDate ? t("BirthDateWas", { date: birthDate }) : t("BirthDateNone")}</p>
+            </div>
+          </div>
+        </SelectionSection>
       )}
 
       {/* Summary */}
@@ -336,7 +367,10 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
                 <div className="text-sm">
                   <div className="font-medium">{editedMeasurements[i].type ?? t("Measurement")}</div>
                   <div className="text-muted-foreground">
-                    {editedMeasurements[i].unit ? `${editedMeasurements[i].value} ${editedMeasurements[i].unit}` : String(editedMeasurements[i].value ?? "")}
+                    {[
+                      editedMeasurements[i].unit ? `${editedMeasurements[i].value} ${editedMeasurements[i].unit}` : String(editedMeasurements[i].value ?? ""),
+                      editedMeasurements[i].date,
+                    ].filter(Boolean).join(" · ")}
                   </div>
                 </div>
               )}

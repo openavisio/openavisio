@@ -6,6 +6,7 @@ Handles PDF text extraction, image extraction, and LLM-based structured summariz
 import json
 import logging
 import os
+import re
 from typing import Optional
 
 
@@ -23,6 +24,7 @@ def _load_prompt(filename: str) -> str:
 
 
 EXTRACTION_PROMPT = _load_prompt("extraction.md")
+U_HEFT_PROMPT = _load_prompt("u_heft.md")
 
 _LANGUAGE_NAMES: dict[str, str] = {
     "en": "English", "de": "German",
@@ -138,6 +140,9 @@ def extract_entities_from_text(
             'and "observations" arrays, whatever is ticked or written in.\n'
         )
 
+    if document_type == "u_heft":
+        extra += "\n" + U_HEFT_PROMPT + "\n"
+
     entities = call_ollama_text(extra + text, model, language)
     # The deterministic lab values must not depend on the LLM producing valid JSON —
     # some models return null/invalid here; still surface the parsed observations.
@@ -157,12 +162,33 @@ def extract_entities_from_text(
         _drop(entities, ("diagnoses", "medications"), "lab report")
     if document_type in _NO_CLINICAL_TYPES:
         _drop(entities, ("diagnoses", "medications", "observations"), "questionnaire")
+    if document_type == "u_heft":
+        _u_heft(entities)
     entities["diagnoses"] = _patients_own(entities.get("diagnoses") or [])
     entities["medications"] = _written_ingredients(entities.get("medications") or [], text)
     # No confidence score: the model gives us none. The 0.85 that used to sit here
     # was invented, and the threshold that read it was never wired up — a fake
     # number is worse than an honest absence (#111).
     return {"entities": entities}
+
+
+_CHECK_UP = re.compile(r"^(U[1-9]|U7a|U1[01]|J[12])$")
+
+
+def _u_heft(entities: dict) -> None:
+    """ADR 066: the booklet yields check-ups, measurements and a birth date; the prompt asks, this guarantees."""
+    entities["provider"] = None
+    entities["medications"] = []
+    entities["observations"] = [o for o in entities.get("observations") or []
+                                if isinstance(o, dict) and o.get("category") == "measurement"]
+    check_ups = []
+    for a in entities.get("appointments") or []:
+        name = (a.get("purpose") or "").replace(" ", "").upper() if isinstance(a, dict) else ""
+        name = "U7a" if name == "U7A" else name
+        if _CHECK_UP.match(name) and a.get("date"):
+            check_ups.append({**a, "purpose": name, "is_future": False, "status": "done"})
+    entities["appointments"] = check_ups
+    entities["date"] = max((a["date"] for a in check_ups), default=entities.get("date"))
 
 
 def _written_ingredients(meds: list, text: str) -> list:

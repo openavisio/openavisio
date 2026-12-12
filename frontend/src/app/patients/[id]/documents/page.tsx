@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { AlertCircle, ChevronRight, ListChecks } from "lucide-react";
 import { UploadPanel, RetryAllButton } from "./UploadPanel";
-import { ShareWithSpecialistPanel } from "./ShareWithSpecialistPanel";
 import { DocumentsExplorer } from "./DocumentsExplorer";
 import { AiNotice } from "@/components/AiNotice";
 import Link from "next/link";
@@ -59,12 +58,7 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
         </Link>
       )}
 
-      <UploadPanel patientId={id} demoMode={process.env.DEMO_MODE === "true"} />
-
-      {/* on a phone the list comes first, sharing is the rare step (#199 follow-up) */}
-      <div className="max-md:hidden">
-        <ShareWithSpecialistPanel patientId={id} documents={documents} />
-      </div>
+      <UploadPanel patientId={id} demoMode={process.env.DEMO_MODE === "true"} compact={documents.length > 0} />
 
       {fetchError ? (
         <div className="flex items-center gap-2 rounded-lg bg-destructive/10 text-destructive px-4 py-3 text-sm">
@@ -74,9 +68,6 @@ export default async function DocumentsPage({ params }: { params: Promise<{ id: 
       ) : (
         <DocumentsExplorer patientId={id} initialDocuments={documents} />
       )}
-      <div className="md:hidden mt-6">
-        <ShareWithSpecialistPanel patientId={id} documents={documents} />
-      </div>
       {documents.length > 0 && <AiNotice />}
 
     </AppLayout>

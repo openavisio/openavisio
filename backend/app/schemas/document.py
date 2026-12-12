@@ -43,6 +43,17 @@ class DocumentDto(OrmBase):
     open_diagnoses: int = 0  # undecided diagnoses of an unverified letter (ADR 058)
     open_development: int = 0  # undecided Abilities and Test Attempts of a therapy report (ADR 063)
     created_at: datetime
+    updated_at: datetime | None = None  # the pipeline's last touch; the list estimates the time left from it
+
+
+class DocumentRunDto(BaseModel):
+    """The run of uploads being processed, or the latest one: counts only, for every page to poll."""
+    started_at: datetime | None
+    total: int
+    in_progress: int
+    done: int
+    failed: int
+    to_review: int
 
 
 class DocumentDetailDto(OrmBase):
@@ -84,3 +95,4 @@ class VerifyDocumentRequest(BaseModel):
     recommendations: list[str] = []
     expenses: list[dict] = []
     decision: dict | None = None  # Kassenbescheid -> Widerspruch deadline (ADR 041)
+    birth_date: date | None = None  # from a U-Heft, when the User confirms it (ADR 066)

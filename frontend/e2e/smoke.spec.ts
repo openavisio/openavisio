@@ -62,7 +62,7 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
     .toBeVisible({ timeout: 15_000 });
   await page.goBack();
 
-  // Einstufung tab (ADR 042) — the ninth patient section, same rule as Expenses
+  // Einstufung tab (ADR 042, GdB since ADR 065) — the ninth patient section, same rule as Expenses
   // above. The Demo Patient has no Einstufung, so the empty state is what proves
   // the page rendered rather than 500'd: it is a server component behind two API
   // calls, and an empty list is the state a fresh install is actually in.
@@ -70,6 +70,8 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   await page.waitForURL(/\/einstufung$/);
   await expect(page.getByRole("button", { name: /Einstufung hinzufügen|Add Einstufung/ }))
     .toBeVisible({ timeout: 15_000 });
+  // the GdB sits on the same page (ADR 065), behind its own API call
+  await expect(page.getByRole("button", { name: /Feststellung hinzufügen|Add Feststellung/ })).toBeVisible();
   await page.goBack();
 
   // Emergency Plan tab (ADR 048), same rule. The Demo Patient has none, so the
@@ -132,8 +134,15 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
     name: "letter.pdf", mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4 ${Date.now()}`),
   });
   await expect(page.getByText(/ein paar Minuten|a few minutes/)).toBeVisible({ timeout: 15_000 });
+  // the run shows on every Patient screen, not only in the documents list
+  await expect(page.getByRole("link", { name: /Dokumenten verarbeitet|documents processed/ })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("link", { name: /Fortschritt in den Dokumenten|See progress in Documents/ }).click();
   await page.waitForURL(/\/documents$/);
+  // CI runs no worker, so the letter stays queued: the run panel carries it, the list does not
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(page.getByText(/Dokumenten verarbeitet|documents processed/)).toBeVisible();
+  await page.getByRole("button", { name: /in Verarbeitung|in progress/ }).click();
+  await expect(page.getByRole("link", { name: "letter.pdf" }).first()).toBeVisible();
   // #199: the type filter offers the class, never a family's own title
   const typeFilter = page.locator("select", { has: page.locator("option", { hasText: /^(Alle Typen|All types)$/ }) });
   await expect(typeFilter.locator("option", { hasText: /Arztbrief|Doctor's letter/ })).toHaveCount(1);
@@ -141,6 +150,20 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   // the list has three views; the table is the one with columns (ADR 058)
   await page.getByRole("button", { name: /^(Tabelle|Table)$/ }).click();
   await expect(page.getByRole("columnheader", { name: /Absender|Correspondent/ })).toBeVisible();
+  // several letters at once: picking one brings up what can be done to them
+  await page.getByRole("checkbox").first().check();
+  await expect(page.getByRole("toolbar")).toContainText(/1 ausgewählt|1 selected/);
+  await page.getByRole("button", { name: /Auswahl aufheben|Clear selection/ }).click();
+  await expect(page.getByRole("toolbar")).toHaveCount(0);
+  // by Correspondent the list is folders: one opens, and there is a way back
+  const grouping = page.getByRole("combobox", { name: /^(Gruppieren|Group)$/ });
+  await grouping.selectOption("correspondent");
+  await expect(page.getByRole("columnheader")).toHaveCount(0);
+  await page.locator("button", { has: page.locator("svg.lucide-folder") }).first().click();
+  await expect(page.getByRole("columnheader", { name: /Absender|Correspondent/ })).toBeVisible();
+  await page.getByRole("button", { name: /Alle Absender|All correspondents/ }).click();
+  await expect(page.getByRole("columnheader")).toHaveCount(0);
+  await grouping.selectOption("month");
   await page.getByRole("button", { name: /^(Karten|Cards)$/ }).click();
   await page.goBack();
 
@@ -237,4 +260,23 @@ test("the Impressum and the privacy notice open without signing in", async ({ pa
 
   await page.goto("/privacy");
   await expect(page).toHaveURL(/\/privacy$/);
+});
+
+// The sidebar branched on the resolved theme, which the server cannot know: in dark
+// mode the moon it rendered became a sun on the client, and React threw the tree away.
+test("a page hydrates in dark mode without an error", async ({ page, request }) => {
+  await request.post(`${BACKEND}/api/dev/seed`);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const errors = failOnConsoleErrors(page);
+
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill("admin@openavisio.dev");
+  await page.locator('input[type="password"]').fill("Admin123!Admin");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
+  // a full server render with the sidebar in it
+  await page.reload();
+  await expect(page.getByRole("button", { name: /Helles Design|Light mode/ })).toBeVisible();
+
+  expect(errors).toEqual([]);
 });

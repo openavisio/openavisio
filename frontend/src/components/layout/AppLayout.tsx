@@ -8,6 +8,7 @@ import { MobileTabBar } from "./MobileTabBar"
 import { PatientSectionSwitcher } from "./PatientSectionSwitcher"
 import { PatientMiniHeader } from "./PatientMiniHeader"
 import { AppFooter } from "./AppFooter"
+import { DocumentRunStatus } from "./DocumentRunStatus"
 
 export async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -56,6 +57,7 @@ export async function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="mx-auto max-w-[1200px] space-y-6">
               <PatientMiniHeader />
               <PatientSectionSwitcher />
+              <DocumentRunStatus />
               {children}
             </div>
           </div>

@@ -16,6 +16,7 @@ from app.models.dose import Dose
 from app.models.condition import Condition
 from app.models.document import DocumentReference
 from app.models.einstufung import Einstufung
+from app.models.feststellung import Feststellung
 from app.models.emergency_plan import EmergencyPlan
 from app.models.incident import TYPE_LABELS, Incident
 from app.models.medication import MedicationStatement
@@ -30,13 +31,13 @@ CARE = [f"care_{h}" for h in CARE_HEADINGS]
 # section -> preselected in the preview
 VARIANTS = {
     "doctors": dict.fromkeys(["allergies", "diagnoses_active", "diagnoses_resolved", "medications", "weight",
-                              "incidents", "lab_results", "events", "correspondents", "documents"], True)
+                              "incidents", "lab_results", "events", "feststellungen", "correspondents", "documents"], True)
     | {"carer_updates": False, "rescue_doses": False, "abilities": False, "test_attempts": False},  # ADR 049, 060, 063: only the period the User picks
     "emergency": dict.fromkeys(["allergies", "weight", "diagnoses_active", "medications", *PLAN, "correspondents"], True),
     "steckbrief": {"allergies": True, "diagnoses_active": False, "medications": True,
                    **dict.fromkeys(PLAN + CARE, True)},
     "authorities": dict.fromkeys(["allergies", "diagnoses_active", "diagnoses_resolved", "medications", "incidents_12m",
-                                  "events", "einstufungen", "correspondents", "documents"], True)
+                                  "events", "einstufungen", "feststellungen", "correspondents", "documents"], True)
     | {"carer_updates": False, "abilities": False, "test_attempts": False},
 }
 ONE_PAGE = {"emergency"}
@@ -45,6 +46,7 @@ LABELS = {
     "de": {
         "title": {"doctors": "Infoblatt für Ärzte", "emergency": "Infoblatt für den Notfall", "steckbrief": "Steckbrief", "authorities": "Infoblatt für Ämter und Kassen"},
         "incidents_12m": "Vorfälle der letzten 12 Monate (Anzahl)", "einstufungen": "Einstufungen (Pflegegrad)",
+        "feststellungen": "Grad der Behinderung (GdB)",
         "born": "geb.", "as_of": "Stand", "suspected": "Verdacht",
         "medication_deleted": "Medikament nicht mehr in der Akte", "medication_stopped": "Medikament abgesetzt",
         "emergency_plan": "Notfallplan", "emergency_contacts": "Notfallkontakte", "emergency_notes": "Hinweise",
@@ -64,6 +66,7 @@ LABELS = {
     "en": {
         "title": {"doctors": "Handout for doctors", "emergency": "Emergency handout", "steckbrief": "Handout for carers", "authorities": "Handout for authorities and insurers"},
         "incidents_12m": "Incidents in the last 12 months (count)", "einstufungen": "Care assessments (Pflegegrad)",
+        "feststellungen": "Grad der Behinderung (GdB)",
         "born": "born", "as_of": "As of", "suspected": "suspected",
         "medication_deleted": "medication no longer in the record", "medication_stopped": "medication stopped",
         "emergency_plan": "Emergency plan", "emergency_contacts": "Emergency contacts", "emergency_notes": "Notes",
@@ -182,6 +185,14 @@ async def build(patient_id: uuid.UUID, variant: str, db: AsyncSession) -> dict:
                                 ", ".join(filter(None, [e.authority, e.file_reference])) or None, e.valid_from)
                          for e in sorted((e for e in await rows(Einstufung) if confirmed(e) and e.pflegegrad),
                                          key=lambda e: e.valid_from or "", reverse=True)],
+        # ADR 065: GdB, Merkzeichen and dates as recorded, never what they are worth
+        "feststellungen": [_entry(f"feststellung:{f.id}", " · ".join(filter(None, [
+                                      f"GdB {f.gdb}", f.merkzeichen and f"Merkzeichen {', '.join(f.merkzeichen)}"])),
+                                  ", ".join(filter(None, [
+                                      f.ausweis_valid_until and f"Ausweis: {f.ausweis_valid_until}",
+                                      f.authority, f.file_reference])) or None, f.valid_from)
+                           for f in sorted((f for f in await rows(Feststellung) if confirmed(f) and f.gdb),
+                                           key=lambda f: f.valid_from or "", reverse=True)],
         "lab_results": [_entry(f"observation:{o.id}", o.code_display or o.code,
                                " ".join(filter(None, [value(o), f"({o.reference_range})" if o.reference_range else None])),
                                o.effective_date_time)

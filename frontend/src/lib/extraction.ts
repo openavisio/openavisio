@@ -18,6 +18,7 @@ export type Observation = {
   category?: string;
   panel?: string;
   reference_range?: string;
+  date?: string | null;
 };
 
 export type Diagnosis = {
@@ -54,4 +55,5 @@ export type ExtractionJson = {
   appointments?: Appointment[];
   recommendations?: string[];
   decision?: Decision | null;
+  birth_date?: string | null; // U-Heft only (ADR 066)
 };

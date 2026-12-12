@@ -53,24 +53,29 @@ Rules for expenses (invoices / receipts / bills — Rechnung, Quittung, Beleg):
 - "category" MUST be one of exactly: "pflegehilfsmittel" (care aids/consumables, § 40 SGB XI), "medication_copay" (pharmacy, prescription co-payment, Rezeptgebühr/Zuzahlung), "therapy" (physio/occupational/speech therapy, Heilmittel), "aid" (durable assistive devices, Hilfsmittel: wheelchair, bed), "travel" (transport/Fahrtkosten), or "other". Choose "other" if unsure.
 - "note" is a short description of what was billed, or null. Do NOT invent an amount that is not printed on the document.
 
-Rules for a Kassenbescheid (a decision by a Krankenkasse or Pflegekasse):
+Rules for a Kassenbescheid (a decision by a Krankenkasse or Pflegekasse) or a Feststellungsbescheid (a decision by a Versorgungsamt or another authority on the Grad der Behinderung):
 - Only populate "decision" if the document contains a Rechtsbehelfsbelehrung — the paragraph stating that the decision can be objected to and within what period ("Gegen diesen Bescheid kann innerhalb eines Monats nach Bekanntgabe Widerspruch erhoben werden ..."). If that paragraph is absent, "decision" MUST be null. Also set "document_type": "insurance_decision" for such documents.
 - Judge this on the presence of that paragraph ALONE. Never on whether the decision was favourable or unfavourable: a Pflegegrad granted below the one applied for is printed as an approval, and you cannot see the application.
 - "decision_date" is the date of the Bescheid itself (Bescheid vom ...) in ISO format, NOT the date of the application and NOT a date mentioned in the reasoning. Null if not printed.
 - "deadline_months" is the period the Rechtsbehelfsbelehrung states, in months, as a number (almost always 1). Null if the paragraph names no period. Do NOT compute an end date — never output one, it is calculated elsewhere.
-- "authority" is the deciding Kasse as named on the letter. "file_reference" is the Aktenzeichen / Geschäftszeichen, verbatim, or null.
+- "authority" is the deciding Kasse or authority as named on the letter. "file_reference" is the Aktenzeichen / Geschäftszeichen, verbatim, or null.
 - "subject" is what was decided, in a short phrase of at most 60 characters, e.g. "Pflegegrad 2 statt 3", "Kostenübernahme Rollstuhl abgelehnt".
 - "pflegegrad" is the Pflegegrad the decision GRANTS, 1 to 5, or null if the document is not about a Pflegegrad. Take the granted one, never the one that was applied for: "Pflegegrad 2 statt beantragtem 3" grants 2.
 - "valid_from" is the date the decision takes effect ("ab dem ...", "mit Wirkung vom ...") in ISO format, or null. It is often NOT the date of the Bescheid. "valid_until" is set ONLY if the decision is explicitly befristet ("befristet bis ..."), else null.
 - "total_points" is the total weighted score (Gesamtpunktzahl, gewichtete Punkte) as a number, or null.
 - "modules" holds the six modules of the Begutachtung, each as its GEWICHTETE (weighted) points, or null if the letter prints no such table. A Bescheid often prints BOTH Einzelpunkte and gewichtete Punkte: take the weighted column, the one whose values add up to the total. If only one column is printed and you cannot tell which it is, set "modules" to null rather than guess.
 - The six keys are fixed: "mobility" (Mobilität), "cognitive" (Kognitive und kommunikative Fähigkeiten), "behaviour" (Verhaltensweisen und psychische Problemlagen), "self_care" (Selbstversorgung), "therapy_demands" (Bewältigung von Krankheits- und Therapieanforderungen), "daily_life" (Gestaltung des Alltagslebens und sozialer Kontakte). A module the letter does not list is null.
+- "gdb" is the Grad der Behinderung the decision sets, a number from 20 to 100 in steps of ten, or null if the document is not about a GdB. Take the one set, never the one applied for.
+- "merkzeichen" lists the Merkzeichen the decision grants, as the letter abbreviates them: only from "G", "aG", "H", "B", "Bl", "Gl", "TBl", "RF", "1. Kl.". Empty list if none or not about a GdB.
+- "impairments" lists the Funktionsbeeinträchtigungen the decision names, each TRANSCRIBED VERBATIM as one string, without any Einzel-GdB figure. Empty list if none are listed.
+- "ausweis_valid_until" is the date the Schwerbehindertenausweis is valid until ("Der Ausweis ist gültig bis ..."), ISO format, or null if not printed or unbefristet.
+- A GdB decision has no Pflegegrad: "pflegegrad", "total_points" and "modules" are null for it. A Pflegegrad decision has no GdB: "gdb" and "ausweis_valid_until" are null and the two lists empty.
 - "grounds" is the Kasse's own reasoning, TRANSCRIBED VERBATIM from the letter, AT MOST THREE SENTENCES — the sentences that carry the reason. Never summarise, rephrase, shorten or translate it: someone will argue against these words, and they must be the words the Kasse actually wrote. If the reasoning is longer, quote the decisive sentences and stop. Null if the letter gives no reasoning.
 
 Return ONLY valid JSON with this exact structure (no markdown, no explanation):
 {
   "summary": "Brief 1-2 sentence summary of the document",
-  "document_type": "e.g. doctor_letter, lab_report, therapy_report, prescription, imaging_report, discharge_summary",
+  "document_type": "e.g. doctor_letter, lab_report, genetic_report, therapy_report, prescription, imaging_report, discharge_summary",
   "date": "Document date in ISO format, see the rules for the document date, or null",
   "provider": "Name of doctor/clinic/hospital if found, or null",
   "mentioned_persons": [{"name": "full name of referenced clinician or institution", "role": "e.g. neurologist, physiotherapist, referring GP, laboratory", "institution": "clinic, hospital, or lab name if mentioned, or null"}],
@@ -83,5 +88,5 @@ Return ONLY valid JSON with this exact structure (no markdown, no explanation):
   "decision": null
 }
 
-If the document IS a Kassenbescheid with a Rechtsbehelfsbelehrung, "decision" is an object instead of null:
-{"decision_date": "ISO date of the Bescheid or null", "deadline_months": 1, "authority": "name of the Kasse or null", "file_reference": "Aktenzeichen or null", "subject": "what was decided, max 60 chars", "grounds": "the Kasse's own words, verbatim, max 3 sentences, or null", "pflegegrad": 2, "valid_from": "ISO date the decision takes effect, or null", "valid_until": "ISO date if befristet, else null", "total_points": 42.5, "modules": {"mobility": 5.0, "cognitive": 7.5, "behaviour": 7.5, "self_care": 10.0, "therapy_demands": 5.0, "daily_life": 7.5}}
+If the document IS a Kassenbescheid or Feststellungsbescheid with a Rechtsbehelfsbelehrung, "decision" is an object instead of null:
+{"decision_date": "ISO date of the Bescheid or null", "deadline_months": 1, "authority": "name of the Kasse or null", "file_reference": "Aktenzeichen or null", "subject": "what was decided, max 60 chars", "grounds": "the Kasse's own words, verbatim, max 3 sentences, or null", "pflegegrad": 2, "valid_from": "ISO date the decision takes effect, or null", "valid_until": "ISO date if befristet, else null", "total_points": 42.5, "modules": {"mobility": 5.0, "cognitive": 7.5, "behaviour": 7.5, "self_care": 10.0, "therapy_demands": 5.0, "daily_life": 7.5}, "gdb": null, "merkzeichen": [], "impairments": [], "ausweis_valid_until": null}

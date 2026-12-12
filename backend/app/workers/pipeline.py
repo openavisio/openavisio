@@ -4,6 +4,7 @@ import asyncio
 import logging
 import random
 import uuid
+from datetime import date
 
 import httpx
 from celery.exceptions import Retry
@@ -79,6 +80,48 @@ async def _update_doc(doc_id: str, **kwargs):
             await db.commit()
 
 
+async def claim_next_for_extraction(db, doc_id: str) -> str | None:
+    """ADR 067: a Patient's letters are extracted oldest first, whatever order they were uploaded in.
+
+    The queued task is only a turn at the GPU. Whose turn it is gets decided here, when the
+    turn comes: the classified Document of the same Patient with the earliest date, undated
+    ones last. As many turns are queued as Documents were classified, so nobody is left over.
+    """
+    from sqlalchemy import select
+    from app.models.document import DocumentReference
+
+    turn = await db.get(DocumentReference, uuid.UUID(doc_id))
+    if not turn:
+        return None
+    doc = (await db.execute(
+        select(DocumentReference)
+        .where(
+            DocumentReference.patient_id == turn.patient_id,
+            DocumentReference.processing_status == "classified",
+            DocumentReference.is_deleted.is_(False),
+        )
+        .order_by(DocumentReference.issued_date.asc().nulls_last(), DocumentReference.created_at.asc())
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )).scalar_one_or_none()
+    if not doc:
+        return None
+    # claimed in the same transaction, so a second worker never takes the same letter
+    doc.processing_status = "extracting"
+    doc.pipeline_stage = "extraction"
+    await db.commit()
+    return str(doc.id)
+
+
+def _document_date(raw):
+    """A date the model read off the letter; one in the future is a misread appointment."""
+    try:
+        found = date.fromisoformat(str(raw)[:10])
+    except (ValueError, TypeError):
+        return None
+    return found if found <= date.today() else None
+
+
 async def _development(client: httpx.AsyncClient, doc, plain: str, model: str | None, language: str) -> dict:
     """ADR 063, #465: a therapy report's Abilities and Test Attempts, for the Proposal Review.
 
@@ -102,6 +145,34 @@ async def _development(client: httpx.AsyncClient, doc, plain: str, model: str | 
     except Exception as e:
         logger.warning("Development extraction of document %s failed: %s", doc.id, e)
         return {}
+
+
+async def _drop_known(doc, entities: dict) -> None:
+    """ADR 066: a booklet uploaded again proposes only what the record lacks.
+
+    Records from this same Document do not count: a re-verification replaces them.
+    """
+    from sqlalchemy import or_, select
+    from app.core.database import AsyncSessionLocal
+    from app.models.calendar import CalendarEvent
+    from app.models.observation import Observation
+    from app.models.patient import Patient
+    from app.routers.documents import _obs_key, obs_key_of
+
+    async with AsyncSessionLocal() as db:
+        def rows(model):
+            return select(model).where(
+                model.patient_id == doc.patient_id, model.is_deleted.is_(False),
+                or_(model.document_reference_id.is_(None), model.document_reference_id != doc.id))
+        known_obs = {_obs_key(o.code, o.code_display, o.effective_date_time, o.value_quantity, o.value_string)
+                     for o in (await db.execute(rows(Observation))).scalars()}
+        known_events = {(e.title, e.start_at[:10]) for e in (await db.execute(rows(CalendarEvent))).scalars()}
+        birth_date = (await db.get(Patient, doc.patient_id)).birth_date
+    entities["observations"] = [o for o in entities.get("observations") or [] if obs_key_of(o) not in known_obs]
+    entities["appointments"] = [a for a in entities.get("appointments") or []
+                                if (a.get("purpose"), (a.get("date") or "")[:10]) not in known_events]
+    if entities.get("birth_date") == birth_date:
+        entities.pop("birth_date")
 
 
 async def _patient_kek(patient_id) -> bytes:
@@ -178,13 +249,17 @@ def classification_stage(self, doc_id: str):
                 _wait_if_busy(self, resp)
                 if resp.status_code == 200:
                     result = resp.json()
-                    await _update_doc(
-                        doc_id,
+                    update_kwargs = dict(
                         document_classification=result.get("document_type"),
                         detected_provider=result.get("provider"),
                         processing_status="classified",
                         pipeline_stage="classification",
                     )
+                    # the date is read here already, so the extraction can go oldest first (ADR 067)
+                    issued_date = _document_date(result.get("document_date"))
+                    if issued_date:
+                        update_kwargs["issued_date"] = issued_date
+                    await _update_doc(doc_id, **update_kwargs)
                     extraction_stage.delay(doc_id)
                 else:
                     await _update_doc(doc_id, processing_status="failed", processing_error=f"Classification failed: {resp.status_code}")
@@ -198,9 +273,22 @@ def classification_stage(self, doc_id: str):
 
 
 @celery_app.task(bind=True, autoretry_for=(Exception,), max_retries=2, default_retry_delay=30)
-def extraction_stage(self, doc_id: str):
+def extraction_stage(self, doc_id: str, exact: bool = False):
     from app.core.config import settings
     import json
+
+    if not exact:
+        async def _claim():
+            from app.core.database import AsyncSessionLocal
+            async with AsyncSessionLocal() as db:
+                return await claim_next_for_extraction(db, doc_id)
+
+        doc_id = run_async(_claim())
+        if doc_id is None:
+            return
+        # a retry (autoretry, _wait_if_busy) re-sends the request's own arguments: it has to
+        # come back for the letter this turn took, not draw a new one
+        self.request.args, self.request.kwargs = [doc_id], {"exact": True}
 
     async def _run_extract():
         doc = await _get_doc(doc_id)
@@ -229,15 +317,10 @@ def extraction_stage(self, doc_id: str):
                     extraction = resp.json()
                     entities = extraction.get("entities") or extraction
                     entities.update(await _development(client, doc, plain, extract_model, language))
-                    issued_date = None
+                    if doc.document_classification == "u_heft":
+                        await _drop_known(doc, entities)
                     # the model's date lives inside entities, not at the response top level
-                    raw_date = entities.get("document_date") or entities.get("date")
-                    if raw_date:
-                        try:
-                            from datetime import date as _date
-                            issued_date = _date.fromisoformat(str(raw_date)[:10])
-                        except (ValueError, TypeError):
-                            pass
+                    issued_date = _document_date(entities.get("document_date") or entities.get("date"))
                     # A Kassenbescheid carries no end date, only a decision date and a
                     # period; the Widerspruchsfrist is computed here so the verification
                     # screen can show it and the User can correct it (ADR 041). The

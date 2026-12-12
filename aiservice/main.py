@@ -153,6 +153,7 @@ class ClassifyRequest(BaseModel):
 class ClassifyResult(BaseModel):
     document_type: str
     provider: Optional[str] = None
+    document_date: Optional[str] = None
     confidence: float
 
 

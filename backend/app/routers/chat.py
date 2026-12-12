@@ -15,6 +15,8 @@ from app.models.care_notes import HEADINGS as CARE_HEADINGS, CareNotes
 from app.models.carer_update import CarerUpdate
 from app.models.dose import Dose
 from app.models.development import LABELS as DEV_LABELS, Ability, AbilityObservation, TestAttempt, no_longer
+from app.models.einstufung import Einstufung
+from app.services.gdb import latest_query
 from app.models.chat import ChatMessage
 from app.models.emergency_plan import EmergencyPlan
 from app.models.condition import Condition
@@ -63,6 +65,7 @@ CHUNK_MAX_DISTANCE = 0.59
 _LABELS = {
     "en": {
         "ability": "Ability", "test_attempt": "Test attempt", "appointment": "Appointment", "medication": "Medication",
+        "feststellung": "Feststellung (Grad der Behinderung)", "ausweis": "Ausweis valid until", "einstufung": "Einstufung",
         "condition": "Diagnosis", "incident": "Incident", "document": "Document",
         "suspected": "suspected, not confirmed",
         "lab": "Lab value",
@@ -89,6 +92,7 @@ _LABELS = {
     },
     "de": {
         "ability": "Fähigkeit", "test_attempt": "Testversuch", "appointment": "Termin", "medication": "Medikament",
+        "feststellung": "Feststellung (Grad der Behinderung)", "ausweis": "Ausweis gültig bis", "einstufung": "Einstufung",
         "condition": "Diagnose", "incident": "Vorfall", "document": "Dokument",
         "suspected": "Verdacht, nicht bestätigt",
         "lab": "Laborwert",
@@ -276,6 +280,20 @@ async def _structured_context(
             f"{t.duration_minutes} min" if t.duration_minutes else None,
         ))
         months.add(t.attempted_on[:7])
+
+    # ADR 042, 065: grade, dates and authority as the Bescheid says, nothing derived
+    for e in (await db.execute(select(Einstufung).where(
+            Einstufung.patient_id == patient_id, Einstufung.is_deleted == False)  # noqa: E712
+            .order_by(Einstufung.valid_from.desc().nullslast()))).scalars().all():
+        lines.append(_line(L["einstufung"], e.valid_from, f"Pflegegrad {e.pflegegrad}" if e.pflegegrad else None,
+                           e.authority, f"{L['until']} {e.valid_until}" if e.valid_until else None))
+    for f in (await db.execute(latest_query(patient_id))).scalars().all():
+        lines.append(_line(
+            L["feststellung"], f.valid_from, f"GdB {f.gdb}" if f.gdb else None,
+            f"Merkzeichen {', '.join(f.merkzeichen)}" if f.merkzeichen else None,
+            "; ".join(f.impairments) or None, f"{L['until']} {f.valid_until}" if f.valid_until else None,
+            f"{L['ausweis']} {f.ausweis_valid_until}" if f.ausweis_valid_until else None, f.authority,
+        ))
 
     meds = (await db.execute(
         select(MedicationStatement)

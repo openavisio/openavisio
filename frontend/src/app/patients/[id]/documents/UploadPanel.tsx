@@ -11,9 +11,12 @@ import {
   XCircle,
   Loader2,
   RefreshCw,
+  Plus,
+  X,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { retryDocument } from "@/lib/api";
+import { refreshDocumentRun } from "@/lib/documentRun";
 
 const CONCURRENCY = 4;
 const ACCEPTED = ".pdf,.jpg,.jpeg,.png";
@@ -25,14 +28,15 @@ type Status = "pending" | "uploading" | "done" | "error";
 
 type FileEntry = {
   id: string;
-  file: File;
+  files: File[]; // several only for camera pages joined into one Document (#486)
+  name: string;
   status: Status;
   progress?: number; // 0–100 while uploading
   error?: string;
 };
 
 // XHR instead of fetch: fetch has no upload-progress events (issue #62)
-function uploadFile(patientId: string, file: File, onProgress: (pct: number) => void): Promise<void> {
+function uploadFile(patientId: string, files: File[], onProgress: (pct: number) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/upload/${patientId}`);
@@ -49,12 +53,13 @@ function uploadFile(patientId: string, file: File, onProgress: (pct: number) => 
     };
     xhr.onerror = () => reject(new Error("network error"));
     const fd = new FormData();
-    fd.append("file", file);
+    files.forEach((f) => fd.append("file", f));
     xhr.send(fd);
   });
 }
 
-export function UploadPanel({ patientId, demoMode = false }: { patientId: string; demoMode?: boolean }) {
+// compact: once there are documents the list is the page, and the drop zone shrinks to one line above it
+export function UploadPanel({ patientId, demoMode = false, compact = false }: { patientId: string; demoMode?: boolean; compact?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const t = useTranslations("DocumentsPage");
@@ -63,6 +68,32 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
   const inputRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const startedRef = useRef(new Set<string>());
+  // camera pages wait here until the family says the document is complete
+  const [pages, setPages] = useState<{ id: string; file: File; url: string }[]>([]);
+
+  function addPage(files: FileList | null) {
+    const file = files?.[0];
+    if (file) setPages((prev) => [...prev, { id: String(nextId++), file, url: URL.createObjectURL(file) }]);
+    if (cameraRef.current) cameraRef.current.value = ""; // the same input fires again for the next page
+  }
+
+  function removePage(id: string) {
+    setPages((prev) => {
+      const gone = prev.find((p) => p.id === id);
+      if (gone) URL.revokeObjectURL(gone.url);
+      return prev.filter((p) => p.id !== id);
+    });
+  }
+
+  function uploadPages() {
+    pages.forEach((p) => URL.revokeObjectURL(p.url));
+    const files = pages.map((p) => p.file);
+    setEntries((prev) => [...prev, {
+      id: String(nextId++), files, status: "pending",
+      name: files.length > 1 ? t("photoDocument", { count: files.length }) : files[0].name,
+    }]);
+    setPages([]);
+  }
 
   // Demo instances: visitors don't upload their own files — they replay the
   // pipeline with the bundled sample. A previous sample run is deleted first so
@@ -79,7 +110,8 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
   function addFiles(files: FileList | File[]) {
     const newEntries: FileEntry[] = Array.from(files).map((file) => ({
       id: String(nextId++),
-      file,
+      files: [file],
+      name: file.name,
       status: "pending",
     }));
     setEntries((prev) => [...prev, ...newEntries]);
@@ -104,7 +136,7 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
     );
 
     toStart.forEach((entry) => {
-      uploadFile(patientId, entry.file, (pct) =>
+      uploadFile(patientId, entry.files, (pct) =>
         setEntries((prev) =>
           prev.map((e) => (e.id === entry.id ? { ...e, progress: pct } : e))
         )
@@ -125,6 +157,14 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
         );
     });
   }, [entries, patientId, t]);
+
+  // A long upload shows up in the list as it goes, not only when the last file is through
+  const doneCount = entries.filter((e) => e.status === "done").length;
+  useEffect(() => {
+    if (doneCount > 0 && doneCount % 5 === 0) router.refresh();
+    // the status line and the sidebar hear of the run at once, not at their next round
+    if (doneCount > 0) refreshDocumentRun(patientId);
+  }, [doneCount, router, patientId]);
 
   // Refresh document list once all uploads finish without errors
   useEffect(() => {
@@ -192,7 +232,7 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
             {entries.map((entry) => (
               <div key={entry.id} className="flex items-center gap-2">
                 <StatusIcon status={entry.status} />
-                <span className="truncate flex-1 text-xs text-muted-foreground">{entry.file.name}</span>
+                <span className="truncate flex-1 text-xs text-muted-foreground">{entry.name}</span>
                 {entry.status === "error" && (
                   <span className="text-xs text-destructive">{entry.error}</span>
                 )}
@@ -212,13 +252,13 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => inputRef.current?.click()}
-          className={`flex h-12 md:h-28 flex-1 md:flex-col items-center justify-center gap-2 md:gap-1.5 rounded-xl border-2 border-dashed px-4 cursor-pointer transition-colors select-none text-center ${
+          className={`flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border-2 border-dashed px-4 cursor-pointer transition-colors select-none text-center ${compact ? "" : "md:h-28 md:flex-col md:gap-1.5"} ${
             dragging
               ? "border-primary bg-primary/5"
               : "border-border hover:border-primary/50 hover:bg-muted/30"
           }`}
         >
-          <Upload className="size-5 md:size-7 text-muted-foreground shrink-0" />
+          <Upload className={`size-5 text-muted-foreground shrink-0 ${compact ? "" : "md:size-7"}`} />
           {/* nothing to drag on a phone */}
           <span className="text-sm font-medium md:hidden">{t("uploadTitle")}</span>
           <span className="text-sm font-medium max-md:hidden">{t("dropHint")}</span>
@@ -236,10 +276,10 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
           type="button"
           onClick={() => cameraRef.current?.click()}
           aria-label={t("takePhoto")}
-          className="flex size-12 md:size-28 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-medium hover:bg-muted/50 transition-colors shrink-0"
+          className={`flex size-12 flex-col items-center justify-center gap-1.5 rounded-xl border px-2 text-sm font-medium hover:bg-muted/50 transition-colors shrink-0 ${compact ? "" : "md:size-28"}`}
         >
           <Camera className="h-6 w-6" />
-          <span className="hidden sm:inline">{t("takePhoto")}</span>
+          {!compact && <span className="hidden sm:inline">{t("takePhoto")}</span>}
         </button>
         <input
           ref={cameraRef}
@@ -247,9 +287,49 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
           accept="image/*"
           capture="environment"
           className="hidden"
-          onChange={(e) => e.target.files && addFiles(e.target.files)}
+          onChange={(e) => addPage(e.target.files)}
         />
       </div>
+
+      {pages.length > 0 && (
+        <div className="rounded-xl border bg-card p-4 space-y-3">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {pages.map((p, i) => (
+              <div key={p.id} className="relative shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview */}
+                <img src={p.url} alt={t("pageN", { n: i + 1 })} className="h-24 w-18 rounded-md border object-cover" />
+                <span className="absolute bottom-1 left-1 rounded bg-background/90 px-1 text-xs">{i + 1}</span>
+                <button
+                  type="button"
+                  onClick={() => removePage(p.id)}
+                  aria-label={t("removePage", { n: i + 1 })}
+                  className="absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-full border bg-background shadow-sm hover:bg-muted"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => cameraRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted/50"
+            >
+              <Plus className="size-4" />
+              {t("addPage")}
+            </button>
+            <button
+              type="button"
+              onClick={uploadPages}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+            >
+              <Upload className="size-4" />
+              {t("uploadPages", { count: pages.length })}
+            </button>
+          </div>
+        </div>
+      )}
 
       {total > 0 && (
         <div className="rounded-xl border bg-card p-4 space-y-3">
@@ -299,7 +379,7 @@ export function UploadPanel({ patientId, demoMode = false }: { patientId: string
               <div key={entry.id} className="flex items-center gap-2">
                 <StatusIcon status={entry.status} />
                 <span className="truncate flex-1 text-xs text-muted-foreground">
-                  {entry.file.name}
+                  {entry.name}
                 </span>
                 {entry.status === "uploading" && (
                   <span className="flex items-center gap-2 shrink-0">

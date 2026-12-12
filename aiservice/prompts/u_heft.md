@@ -1,0 +1,7 @@
+This is a Kinderuntersuchungsheft (U-Heft): the record of the statutory child check-ups. Extract only the following, and nothing from the checkboxes of the developmental or physical examination ("altersgemäß", "auffällig", the lists of what the child can do), which must not appear in any field:
+
+- "appointments": one entry per check-up that was DONE, recognisable by a date of examination and usually a practice stamp. "purpose" is the check-up's short name exactly: "U1", "U2", "U3", "U4", "U5", "U6", "U7", "U7a", "U8", "U9" or "J1". "date" is the date of that examination in ISO format. "provider" is the practice from the stamp of that check-up, or null. "is_future" is false. A check-up page left blank is not listed.
+- "observations": per check-up, the body measurements written on its page, each with "category": "measurement" and "date" the date of that check-up: "Körpergewicht" (unit as written, g or kg), "Körperlänge" (cm), "Kopfumfang" (cm). The measurements at birth (Geburtsgewicht, Geburtslänge, Kopfumfang bei Geburt, usually on the U1 page) get the date of birth as their date. Never a percentile, never a value you cannot read.
+- "birth_date": the child's date of birth as written in the booklet, ISO format, or null.
+- "diagnoses" and "recommendations": only what a paediatrician WROTE in free text (findings, "Überweisung an ...", "Kontrolle in ..."), never a ticked box.
+- "provider": null. The booklet spans several practices; each check-up names its own.

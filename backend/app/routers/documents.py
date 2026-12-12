@@ -1,7 +1,11 @@
 import hashlib
+import io
 import json
 import re
 import uuid
+from datetime import datetime
+from fastapi.concurrency import run_in_threadpool
+from PIL import Image, ImageOps
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,7 +19,7 @@ from app.deps import get_current_user
 from app.models.document import DocumentReference
 from app.models.favorite import DocumentFavorite
 from app.models.user import User
-from app.schemas.document import DocumentDetailDto, DocumentDto, UpdateDocumentRequest, VerifyDocumentRequest
+from app.schemas.document import DocumentDetailDto, DocumentDto, DocumentRunDto, UpdateDocumentRequest, VerifyDocumentRequest
 
 router = APIRouter()
 
@@ -23,6 +27,21 @@ router = APIRouter()
 def _norm_condition(name: str) -> str:
     """Same normalisation as lab parameter names: case, whitespace, trailing colon."""
     return " ".join((name or "").strip().lower().rstrip(":.").split())
+
+
+def _obs_key(code, display, date, number, text) -> tuple:
+    """A later letter quoting a measured value is not a second measurement: same
+    parameter, date and value merge without asking (ADR 058)."""
+    return (code or _norm_condition(display or ""), (date or "")[:10],
+            number if number is not None else _norm_condition(text or ""))
+
+
+def obs_key_of(obs: dict, doc_date: str | None = None) -> tuple:
+    """_obs_key of an extracted observation, read the way verify stores it."""
+    from app.services.lab_codes import canonical_code, parse_number
+    raw, number = obs.get("value"), parse_number(obs.get("value"))
+    text = None if number is not None or raw is None else str(raw)
+    return _obs_key(canonical_code(obs.get("type")), obs.get("type"), obs.get("date") or doc_date, number, text)
 
 
 def _norm_dosage(text: str) -> str:
@@ -153,11 +172,43 @@ async def list_documents(
     return dtos
 
 
+PHOTO_TYPES = ("image/jpeg", "image/png")
+
+
+def photos_to_pdf(photos: list[bytes]) -> bytes:
+    """Several photos of one paper document as one PDF, a page each, in order (ADR 066)."""
+    buf = io.BytesIO()
+    for i, data in enumerate(photos):
+        with Image.open(io.BytesIO(data)) as im:
+            # 200 dpi is what the aiservice renders at, so a page comes back at the photo's own size
+            ImageOps.exif_transpose(im).convert("RGB").save(
+                buf, "PDF", resolution=200.0, quality=90, append=i > 0)
+    return buf.getvalue()
+
+
+@router.get("/patients/{patient_id}/documents/run", response_model=DocumentRunDto)
+async def get_document_run(
+    patient_id: uuid.UUID,
+    since: datetime | None = Query(None),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Three columns and no decryption: the sidebar asks this on every Patient page."""
+    from app.core.document_run import document_run
+
+    await require_patient_access(patient_id, user, db)
+    rows = (await db.execute(
+        select(DocumentReference.created_at, DocumentReference.processing_status, DocumentReference.verification_status)
+        .where(DocumentReference.patient_id == patient_id, DocumentReference.is_deleted == False)  # noqa: E712
+    )).all()
+    return document_run([tuple(r) for r in rows], since)
+
+
 @router.post("/patients/{patient_id}/documents/upload", response_model=DocumentDto, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     patient_id: uuid.UUID,
     request: Request,
-    file: UploadFile = File(...),
+    file: list[UploadFile] = File(...),
     description: str | None = Form(None),
     doc_type: str | None = Form(None, alias="type"),
     user: User = Depends(get_current_user),
@@ -168,8 +219,21 @@ async def upload_document(
     if settings.demo_locked_upload_sha256:
         from app.core.ratelimit import client_ip, enforce
         await enforce(f"rl:demo:upload:{client_ip(request)}", limit=5, window_seconds=3600)
-    data = await file.read()
-    file_hash = hashlib.sha256(data).hexdigest()
+    if len(file) > 1:
+        if any(f.content_type not in PHOTO_TYPES for f in file):
+            raise HTTPException(status_code=422, detail="Only photos can be joined into one document.")
+        photos = [await f.read() for f in file]
+        # the PDF carries its creation time, so the duplicate check hashes the photos
+        file_hash = hashlib.sha256(b"".join(hashlib.sha256(d).digest() for d in photos)).hexdigest()
+        try:
+            data = await run_in_threadpool(photos_to_pdf, photos)
+        except (OSError, Image.DecompressionBombError):
+            raise HTTPException(status_code=422, detail="A photo could not be read.")
+        file_name, content_type = f"{(file[0].filename or 'photos').rsplit('.', 1)[0]}.pdf", "application/pdf"
+    else:
+        data = await file[0].read()
+        file_name, content_type = file[0].filename, file[0].content_type
+        file_hash = hashlib.sha256(data).hexdigest()
 
     from app.core.config import settings
     if settings.demo_locked_upload_sha256 and file_hash != settings.demo_locked_upload_sha256:
@@ -200,8 +264,8 @@ async def upload_document(
         owner_id=user.id,
         description=description,
         type=doc_type,
-        file_name=file.filename,
-        content_type=file.content_type,
+        file_name=file_name,
+        content_type=content_type,
         size=len(data),
         storage_path=storage_key,
         hash=file_hash,
@@ -319,10 +383,14 @@ async def verify_document(
         # Soft-delete existing extracted entities from this doc. Conditions are
         # handled below — they can cite several documents (#133), so "this doc no
         # longer names it" only kills a condition nothing else backs.
-        for model in [Observation, MedicationStatement, CalendarEvent, Recommendation]:
+        from app.models.einstufung import Einstufung
+        from app.models.feststellung import Feststellung
+        replaced_feststellung = False
+        for model in [Observation, MedicationStatement, CalendarEvent, Recommendation, Einstufung, Feststellung]:
             existing = await db.execute(select(model).where(model.document_reference_id == doc_id, model.is_deleted == False))  # noqa: E712
             for entity in existing.scalars().all():
                 entity.is_deleted = True
+                replaced_feststellung |= model is Feststellung
 
         # Retract only *unconfirmed* pipeline expense proposals from this doc — a
         # confirmed Expense is the User's kept record and must survive re-verification.
@@ -367,16 +435,15 @@ async def verify_document(
         # the unit of work would otherwise INSERT before DELETE → unique violation
         await db.flush()
 
+        if body.birth_date:
+            from app.models.patient import Patient
+            (await db.get(Patient, doc.patient_id)).birth_date = body.birth_date.isoformat()
+
         # Create new entities
         from app.services.lab_codes import canonical_code, parse_number, parse_reference_range, resolve_panel
 
         doc_date = doc.issued_date.isoformat() if doc.issued_date else None
-        # A later letter quoting a measured value is not a second measurement: same
-        # parameter, date and value merge without asking (ADR 058).
-        def obs_key(code, display, date, number, text):
-            return (code or _norm_condition(display or ""), (date or "")[:10],
-                    number if number is not None else _norm_condition(text or ""))
-        known_obs = {obs_key(o.code, o.code_display, o.effective_date_time, o.value_quantity, o.value_string)
+        known_obs = {_obs_key(o.code, o.code_display, o.effective_date_time, o.value_quantity, o.value_string)
                      for o in (await db.execute(select(Observation).where(
                          Observation.patient_id == doc.patient_id, Observation.is_deleted == False,  # noqa: E712
                      ))).scalars()}
@@ -394,7 +461,7 @@ async def verify_document(
             panel = resolve_panel(code, obs_data.get("panel"))
             # A value from a lab panel is a lab result; a standalone vital is a measurement.
             category = obs_data.get("category") or ("lab" if panel else "measurement")
-            key = obs_key(code, display, obs_data.get("date") or doc_date, value_quantity, value_string)
+            key = obs_key_of(obs_data, doc_date)
             if key in known_obs:
                 continue
             known_obs.add(key)
@@ -532,6 +599,7 @@ async def verify_document(
                 location=appt.get("location"),
                 purpose=purpose,
                 source="pipeline",
+                status="done" if appt.get("status") == "done" else "scheduled",  # a U-Heft check-up (ADR 066)
             ))
 
         # A Kassenbescheid with a Rechtsbehelfsbelehrung yields a Widerspruch deadline
@@ -597,7 +665,6 @@ async def verify_document(
                 modules = {}  # keep the grade and the date, drop numbers that do not add up
 
             if grade or total or modules:
-                from app.models.einstufung import Einstufung
                 db.add(Einstufung(
                     patient_id=doc.patient_id,
                     owner_id=user.id,
@@ -612,9 +679,34 @@ async def verify_document(
                     **{f"module_{k}": v for k, v in modules.items()},
                 ))
 
+            # A Feststellungsbescheid is the GdB's, not the Pflegegrad's (ADR 065): its own
+            # record, no expiry reminder for a befristete one, only for the Ausweis.
+            from app.services.gdb import clean_merkzeichen, sync_ausweis_reminder, valid_gdb
+            gdb = valid_gdb(dec.get("gdb"))
+            merkzeichen = clean_merkzeichen(dec.get("merkzeichen"))
+            ausweis_until = parse_iso_date(dec.get("ausweis_valid_until"))
+            is_gdb = bool(gdb or merkzeichen or ausweis_until)
+            if is_gdb:
+                impairments = dec.get("impairments")
+                db.add(Feststellung(
+                    patient_id=doc.patient_id,
+                    owner_id=user.id,
+                    document_reference_id=doc_id,
+                    gdb=gdb,
+                    merkzeichen=merkzeichen,
+                    impairments=[str(s).strip() for s in impairments if str(s).strip()] if isinstance(impairments, list) else [],
+                    valid_from=valid_from.isoformat() if valid_from else None,
+                    valid_until=valid_until.isoformat() if valid_until else None,
+                    ausweis_valid_until=ausweis_until.isoformat() if ausweis_until else None,
+                    authority=authority,
+                    file_reference=(dec.get("file_reference") or None),
+                    source="pipeline",
+                ))
+                await sync_ausweis_reminder(db, doc.patient_id, user.id)
+
             # A befristete Einstufung is a date with a consequence: benefits stop and
             # the follow-up application wants months, not days, of notice (ADR 042).
-            if valid_until:
+            if valid_until and not is_gdb:
                 db.add(CalendarEvent(
                     patient_id=doc.patient_id,
                     owner_id=user.id,
@@ -631,6 +723,11 @@ async def verify_document(
                     purpose="einstufung_expiry",  # picked up by the reminder lead times
                     source="pipeline",
                 ))
+
+        # the Ausweis reminder follows the current Feststellung, which may just have gone (ADR 065)
+        if replaced_feststellung and not (body.decision and is_gdb):
+            from app.services.gdb import sync_ausweis_reminder
+            await sync_ausweis_reminder(db, doc.patient_id, user.id)
 
         for rec_text in body.recommendations:
             if rec_text and rec_text.strip():

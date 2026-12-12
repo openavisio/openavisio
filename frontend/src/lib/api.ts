@@ -153,6 +153,12 @@ export const confirmExpense = async (id: string) => api.post<S<"ExpenseDto">>(`/
 export const deleteExpense = async (id: string) => api.delete<void>(`/api/expenses/${id}`);
 export const exportExpensesCsv = async (patientId: string) => requestText(`/api/patients/${patientId}/expenses/export.csv`);
 
+// Feststellungen (GdB, ADR 065)
+export const getFeststellungen = async (patientId: string) => api.get<S<"FeststellungDto">[]>(`/api/patients/${patientId}/feststellungen`);
+export const createFeststellung = async (patientId: string, data: S<"FeststellungCreateRequest">) => api.post<S<"FeststellungDto">>(`/api/patients/${patientId}/feststellungen`, data);
+export const updateFeststellung = async (id: string, data: S<"FeststellungUpdateRequest">) => api.put<S<"FeststellungDto">>(`/api/feststellungen/${id}`, data);
+export const deleteFeststellung = async (id: string) => api.delete<void>(`/api/feststellungen/${id}`);
+
 // Einstufungen (Pflegegrad, ADR 042)
 export const getEinstufungen = async (patientId: string) => api.get<Einstufung[]>(`/api/patients/${patientId}/einstufungen`);
 export const getCurrentEinstufung = async (patientId: string) => api.get<Einstufung | null>(`/api/patients/${patientId}/einstufungen/current`);
