@@ -12,6 +12,12 @@ import re
 # "Gamma-GT (GGT)" and "GFR nach EKFC-Formel" resolve without listing every variant.
 _BB, _DIFF, _CHEM = "Blutbild", "Differentialblutbild", "Klinische Chemie"
 _VIT, _COAG, _DRUG = "Vitamine & Spurenelemente", "Gerinnung", "Medikamentenspiegel"
+# A report often counts the white cells twice: by machine, and again by eye under
+# the microscope ("weiße Reihe"). Same cells, two methods, two values — so the
+# manual count is a parameter of its own, not a second value of the machine's (#81).
+_DIFF_MICRO = "Differentialblutbild (mikroskopisch)"
+MICRO_SUFFIX = "_micro"
+_MICRO_HEADINGS = ("weiße reihe", "weisse reihe", "weise reihe", "mikroskop", "manuell")
 
 _ANALYTES: dict[str, tuple[str, list[str]]] = {
     # Blutbild
@@ -103,15 +109,17 @@ _VITALS: dict[str, list[str]] = {
 _ALIASES: dict[str, str] = {alias: code for code, (_, al) in _ANALYTES.items() for alias in al}
 _ALIASES.update({alias: code for code, al in _VITALS.items() for alias in al})
 _PANEL_BY_CODE: dict[str, str] = {code: panel for code, (panel, _) in _ANALYTES.items()}
+_PANEL_BY_CODE.update({code + MICRO_SUFFIX: _DIFF_MICRO for code, (panel, _) in _ANALYTES.items() if panel == _DIFF})
 # longest aliases first so a prefix match prefers the more specific name
 _ALIASES_BY_LEN: list[tuple[str, str]] = sorted(_ALIASES.items(), key=lambda kv: -len(kv[0]))
 
 # Free-text section headings → canonical panel (substring, lowercased; first match wins,
 # so "differentialblutbild" is checked before "blutbild").
 _PANEL_NORMALIZE: list[tuple[str, str]] = [
+    ("weiße reihe", _DIFF_MICRO),
+    ("weisse reihe", _DIFF_MICRO),
+    ("weise reihe", _DIFF_MICRO),
     ("differentialblutbild", _DIFF),
-    ("weiße reihe", _DIFF),
-    ("weise reihe", _DIFF),
     ("rote reihe", _DIFF),
     ("blutbild", _BB),
     ("hämatologie", _BB),
@@ -128,8 +136,25 @@ def _norm(s: str) -> str:
     return " ".join(s.strip().lower().rstrip(":").split())
 
 
-def canonical_code(display: str | None) -> str | None:
-    """Map a printed parameter name to a stable canonical slug, or None if unknown."""
+def is_microscopic(raw_panel: str | None) -> bool:
+    """Whether a printed section heading names the manual count under the microscope."""
+    low = (raw_panel or "").lower()
+    return any(h in low for h in _MICRO_HEADINGS)
+
+
+def canonical_code(display: str | None, raw_panel: str | None = None) -> str | None:
+    """Map a printed parameter name to a stable canonical slug, or None if unknown.
+
+    The heading it was printed under matters for one case only: a white cell
+    counted under the microscope gets its own code (#81).
+    """
+    code = _code_of(display)
+    if code and is_microscopic(raw_panel) and code + MICRO_SUFFIX in _PANEL_BY_CODE:
+        return code + MICRO_SUFFIX
+    return code
+
+
+def _code_of(display: str | None) -> str | None:
     if not display:
         return None
     for cand in (_norm(display), _norm(re.sub(r"\(.*?\)", "", display))):
@@ -238,7 +263,11 @@ if __name__ == "__main__":
     assert resolve_panel("valproate", None) == "Medikamentenspiegel"
     # unknown analyte: normalise the free-text heading
     assert resolve_panel(None, "Differentialblutbild maschinell") == "Differentialblutbild"
-    assert resolve_panel(None, "weiße Reihe:") == "Differentialblutbild"
+    assert resolve_panel(None, "weiße Reihe:") == "Differentialblutbild (mikroskopisch)"
+    assert canonical_code("Basophile", "Differentialblutbild maschinell") == "basophils"
+    assert canonical_code("Basophile", "weiße Reihe:") == "basophils_micro"
+    assert resolve_panel("basophils_micro", "weiße Reihe:") == "Differentialblutbild (mikroskopisch)"
+    assert canonical_code("Hämoglobin", "weiße Reihe") == "hemoglobin"  # only the white cells split
     assert resolve_panel(None, "Something custom") == "Something custom"
     assert resolve_panel(None, None) is None
 

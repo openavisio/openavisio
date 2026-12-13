@@ -58,6 +58,10 @@ class Settings(BaseSettings):
     # Frontend URL used in email links (e.g. https://app.example.com)
     app_url: str = ""
 
+    # Error tracking (#175): the DSN of a self-hosted GlitchTip project; empty = off
+    sentry_dsn: str = ""
+    sentry_environment: str = ""
+
     # One-time token gating POST /organization/init in production (see setup.sh)
     bootstrap_token: str = ""
 

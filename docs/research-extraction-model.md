@@ -1,5 +1,9 @@
 # Research: extraction model — keep `alibayram/medgemma:27b` or move to Gemma 4?
 
+> **Decided (2026-07-27, #202):** `alibayram/medgemma:27b` is out. The default for extraction,
+> classification and chat is `qwen3.6:27b`, with `gemma4:26b` as the documented alternative.
+> Current guidance: `docs/models.md`. The research below is kept as it was written.
+
 *Researched 2026-07-08 against primary sources (Google/DeepMind release notes, HuggingFace model
 cards, Ollama library pages). Context: structured JSON extraction from badly formatted German OCR
 text (medical letters, lab reports), Ollama backend, 24 GB GPU (RTX 3090/4090 class).*

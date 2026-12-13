@@ -12,6 +12,12 @@ def _setup_worker_logging(**kwargs):
     setup_log_handler(settings.redis_url, source="worker")
 
 
+@worker_process_init.connect
+def _setup_error_tracking(**kwargs):
+    from app.core.error_tracking import init_error_tracking
+    init_error_tracking("worker")
+
+
 def run_async(coro):
     return asyncio.get_event_loop().run_until_complete(coro)
 

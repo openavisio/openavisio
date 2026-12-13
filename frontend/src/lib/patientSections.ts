@@ -14,6 +14,10 @@ import {
   ClipboardPen,
   Zap,
   Sprout,
+  LayoutDashboard,
+  Sun,
+  Stethoscope,
+  FolderOpen,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,4 +41,14 @@ export const PATIENT_SECTIONS: { key: string; segment: string; Icon: LucideIcon;
   { key: "Expenses", segment: "expenses", Icon: Receipt, tint: "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400" },
   { key: "Einstufung", segment: "einstufung", Icon: BadgeCheck, tint: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400" },
   { key: "Calendar", segment: "calendar", Icon: Calendar, tint: "bg-teal-500/10 text-teal-600 dark:text-teal-400" },
+];
+
+// The sidebar folds the sections into a few groups so the menu stays short:
+// a coloured group row, grey sections beneath it. `key` maps to the `Nav`
+// message namespace. Every section belongs to exactly one group.
+export const PATIENT_SECTION_GROUPS: { key: string; Icon: LucideIcon; color: string; segments: string[] }[] = [
+  { key: "GroupOverview", Icon: LayoutDashboard, color: "text-blue-600 dark:text-blue-400", segments: ["dashboard", "calendar", "emergency-plan", "incidents"] },
+  { key: "GroupEveryday", Icon: Sun, color: "text-amber-600 dark:text-amber-400", segments: ["care-notes", "carer-updates", "development"] },
+  { key: "GroupMedical", Icon: Stethoscope, color: "text-emerald-600 dark:text-emerald-400", segments: ["documents", "medications", "conditions", "measurements", "lab-results"] },
+  { key: "GroupPaperwork", Icon: FolderOpen, color: "text-indigo-600 dark:text-indigo-400", segments: ["intake-forms", "expenses", "einstufung"] },
 ];

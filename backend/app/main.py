@@ -55,6 +55,10 @@ async def lifespan(app: FastAPI):
     await asyncio.gather(subscriber_task, flush_task, return_exceptions=True)
 
 
+from app.core.error_tracking import init_error_tracking  # noqa: E402
+
+init_error_tracking("api")
+
 app = FastAPI(
     title="OpenAvisio API",
     version="0.1.0",

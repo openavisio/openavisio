@@ -212,3 +212,14 @@ needs both streams for the same date** to bring documents back online.
 If you skip the split (one combined dump), crypto-shredding still isolates blast radius
 and shreds **live** data, but no longer reaches old backups — it degrades cleanly to the
 ADR-022 guarantee. Nothing breaks; the erasure claim just narrows.
+
+## Error tracking (optional)
+
+Set `SENTRY_DSN` to the DSN of a project on your own [GlitchTip](https://glitchtip.com)
+(it speaks Sentry's protocol) and the API and the workers report unhandled errors there.
+Empty, the default, means off; no request leaves the Deployment.
+
+An event carries the file, function and line of each stack frame, the error's class, and
+the template of a log line. It never carries the error's message, local variables, the
+request, the user, or the log line's values: any of these can hold health data or keys.
+`backend/tests/test_error_tracking.py` holds that line.

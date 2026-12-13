@@ -49,3 +49,17 @@ Concretely (`backend/app/services/lab_codes.py`):
 - Existing rows keep their old panel until re-extracted; new ingests are canonical.
 - The frontend only renders i18n labels for the 15 CBC slugs; other coded analytes
   show their printed name (`code_display`).
+
+## Amendment (2026-12-13, #81): the heading decides in one case
+
+A report often counts the white cells twice: by machine, and again by eye under the
+microscope ("weiße Reihe", "mikroskopisch", "manuell"). Same analyte, two methods, two
+values. Mapping both to one code made one value shadow the other in the trend.
+
+So for the five white-cell analytes, and only for them, the printed heading takes part in
+the identity: under a microscopic heading the code gets the suffix `_micro` and the panel
+is `Differentialblutbild (mikroskopisch)`. Everything else stays as decided above: the
+analyte names the code, the heading is ignored.
+
+Rows stored before this carry the machine code. `cli.py recode-differential` moves them,
+reading the heading back from each Document's own extraction; it is safe to run again.

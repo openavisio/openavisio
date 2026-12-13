@@ -30,7 +30,12 @@
     "HealthPortal": "Health Portal",
     "Sidebar": "Sidebar",
     "Navigation": "Navigation",
-    "ToggleSidebar": "Toggle sidebar"
+    "ToggleSidebar": "Toggle sidebar",
+    "GroupOverview": "At a glance",
+    "GroupEveryday": "Everyday",
+    "GroupMedical": "Medical",
+    "GroupPaperwork": "Paperwork",
+    "UserMenu": "Account"
   },
   "Auth": {
     "Login": "Login",
@@ -203,6 +208,7 @@
     "param_monocytes": "Monocytes",
     "param_eosinophils": "Eosinophils",
     "param_basophils": "Basophils",
+    "Microscopic": "{name} (microscopic)",
     "DeletePanel": "Delete these results",
     "DeletePanelConfirm": "Delete all {count} results in this panel?",
     "viewTrend": "Trend",
@@ -733,7 +739,17 @@
     "addSelected": "Add selected",
     "adding": "Adding…",
     "cancel": "Cancel",
-    "withHandout": "handout"
+    "withHandout": "handout",
+    "mailLabel": "Or send it by e-mail",
+    "mailPlaceholder": "practice@example.org",
+    "mailSend": "Send",
+    "mailSending": "Sending…",
+    "mailSent": "Sent to {email}",
+    "mailHint": "The e-mail names you and the expiry date, not the patient. Whoever reads it can open the documents.",
+    "mailInvalid": "That is not a valid e-mail address.",
+    "mailTooMany": "Too many e-mails in a short time. Try again later or copy the link.",
+    "mailNotSetUp": "E-mail is not set up on this server. Copy the link instead.",
+    "mailFailed": "The e-mail could not be sent. Copy the link instead."
   },
   "PublicShare": {
     "validUntil": "Valid until {date}",

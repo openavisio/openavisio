@@ -16,6 +16,9 @@ Commands:
     reembed                         Queue every chunk not embedded by the configured
                                     embedding model for a new embedding (#238);
                                     run again to pick up what is left
+    recode-differential             Once after upgrading past #81: move stored white-cell
+                                    values counted under the microscope to their own
+                                    parameter; safe to run again
 """
 
 import asyncio
@@ -170,6 +173,15 @@ async def cmd_license(path: str):
     print(f"Tier {info.tier.value}, issued to {info.issued_to}, expires {info.expires_at:%Y-%m-%d}.")
 
 
+async def cmd_recode_differential():
+    from app.services.lab_recode import recode_microscopic
+
+    async with (await _session()) as db:
+        changed = await recode_microscopic(db)
+        await db.commit()
+    print(f"{changed} values moved to the microscopic differential.")
+
+
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
@@ -205,6 +217,9 @@ def main():
 
     elif cmd == "reembed":
         asyncio.run(cmd_reembed())
+
+    elif cmd == "recode-differential":
+        asyncio.run(cmd_recode_differential())
 
     else:
         print(f"Unknown command: {cmd}", file=sys.stderr)

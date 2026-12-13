@@ -3,17 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, LayoutGrid, Printer, Settings, Check } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutGrid, Printer, Settings, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { PATIENT_SECTIONS } from "@/lib/patientSections";
+import { PATIENT_SECTIONS, PATIENT_SECTION_GROUPS } from "@/lib/patientSections";
 
 // Mobile-only section switcher: the current section name is the nav. Tapping it
 // opens a dropdown (anchored right below it) of all the patient's sections, so
-// the bottom bar stays calm (ADR 030, #80). Renders nothing off patient pages.
+// the bottom bar stays calm (ADR 030, #80). The sections come in the same
+// groups as in the sidebar: a coloured group row, its sections beneath, and
+// only one group open — the one you are in, until you tap another.
+// Renders nothing off patient pages.
 export function PatientSectionSwitcher() {
   const pathname = usePathname();
   const tp = useTranslations("Patient");
+  const tn = useTranslations("Nav");
   const [open, setOpen] = useState(false);
+  // undefined: follow the current page; null: all shut
+  const [fold, setFold] = useState<string | null>();
 
   const m = pathname.match(/^\/patients\/([^/]+)(?:\/([^/]+))?/);
   const patientId = m && m[1] !== "new" ? m[1] : null;
@@ -28,12 +34,32 @@ export function PatientSectionSwitcher() {
     { segment: "manage", href: `/patients/${patientId}/manage`, label: tp("Manage"), Icon: Settings, tint: "bg-muted text-muted-foreground" },
   ];
   const current = items.find((i) => i.segment === segment) ?? items[0];
+  const grouped = new Set(PATIENT_SECTION_GROUPS.flatMap((g) => g.segments));
+  const currentGroup = PATIENT_SECTION_GROUPS.find((g) => segment && g.segments.includes(segment))?.key ?? null;
+  const openGroup = fold === undefined ? currentGroup : fold;
+
+  const link = (i: (typeof items)[number], nested = false) => {
+    const active = i.segment === current.segment;
+    return (
+      <Link
+        key={i.href}
+        href={i.href}
+        className={`flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm ${nested ? "ml-4" : ""} ${active ? "bg-accent font-semibold" : "hover:bg-accent"}`}
+      >
+        <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${nested ? "text-muted-foreground" : i.tint}`}>
+          <i.Icon className="size-4" />
+        </span>
+        <span className="flex-1 truncate">{i.label}</span>
+        {active && <Check className="size-4 shrink-0 text-primary" />}
+      </Link>
+    );
+  };
 
   return (
     <div className="lg:hidden relative">
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => { setFold(undefined); setOpen((o) => !o); }}
         aria-expanded={open}
         className="flex w-full items-center gap-2 rounded-xl border bg-card px-4 py-2.5 text-left"
       >
@@ -52,22 +78,29 @@ export function PatientSectionSwitcher() {
             className="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
             onClick={() => setOpen(false)}
           >
-            {items.map((i) => {
-              const active = i.segment === current.segment;
+            {items.filter((i) => i.segment === null).map((i) => link(i))}
+            {PATIENT_SECTION_GROUPS.map((g) => {
+              const shown = openGroup === g.key;
               return (
-                <Link
-                  key={i.href}
-                  href={i.href}
-                  className={`flex items-center gap-3 rounded-lg px-2 py-2.5 text-sm ${active ? "bg-accent font-semibold" : "hover:bg-accent"}`}
-                >
-                  <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${i.tint}`}>
-                    <i.Icon className="size-4" />
-                  </span>
-                  <span className="flex-1 truncate">{i.label}</span>
-                  {active && <Check className="size-4 shrink-0 text-primary" />}
-                </Link>
+                <div key={g.key}>
+                  <button
+                    type="button"
+                    aria-expanded={shown}
+                    // the panel closes on any click; a group only opens or shuts
+                    onClick={(e) => { e.stopPropagation(); setFold(shown ? null : g.key); }}
+                    className={`flex w-full items-center gap-3 rounded-lg px-2 py-2.5 text-left text-sm hover:bg-accent ${currentGroup === g.key ? "font-semibold" : ""}`}
+                  >
+                    <span className={`flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted ${g.color}`}>
+                      <g.Icon className="size-4" />
+                    </span>
+                    <span className="flex-1 truncate">{tn(g.key)}</span>
+                    <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${shown ? "rotate-90" : ""}`} />
+                  </button>
+                  {shown && items.filter((i) => i.segment && g.segments.includes(i.segment)).map((i) => link(i, true))}
+                </div>
               );
             })}
+            {items.filter((i) => i.segment !== null && !grouped.has(i.segment)).map((i) => link(i))}
           </div>
         </>
       )}

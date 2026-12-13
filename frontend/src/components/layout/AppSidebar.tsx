@@ -24,12 +24,16 @@ import {
   ChevronsLeft,
   ChevronsRight,
   HeartHandshake,
+  ChevronRight,
+  ChevronsUpDown,
+  User,
+  UserRound,
 } from "lucide-react"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { Fragment, useEffect, useState } from "react"
-import { PATIENT_SECTIONS } from "@/lib/patientSections"
+import { PATIENT_SECTIONS, PATIENT_SECTION_GROUPS } from "@/lib/patientSections"
 import { getPatient } from "@/lib/api"
 import { useTheme } from "next-themes"
 import { DocumentRunBadge } from "./DocumentRunStatus"
@@ -48,17 +52,11 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-
-// The section tint carries bg + text; the nav only wants the text colour.
-const textTint = (tint: string) => tint.split(" ").filter((c) => c.includes("text-")).join(" ")
 
 interface AppSidebarProps {
   orgName: string
@@ -97,7 +95,6 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
   // user management. Invitations stay — that is how the other parent gets in.
   const canShare = (userRole === "admin" || userRole === "manager") && !isHousehold && !hosted
   const showGroups = (canShare || hasGroups) && !isHousehold
-  // Azure-DevOps-style: coloured top-level groups, grey contextual sub-nav (#77).
   const navMain = [
     { href: "/", label: t("Home"), icon: Home, color: "text-teal-600 dark:text-teal-400" },
     { href: "/patients", label: t("Patients"), icon: Users, color: "text-amber-600 dark:text-amber-400" },
@@ -130,6 +127,78 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href)
+
+  // Azure-DevOps-style hubs: a coloured row that opens on a click — it takes
+  // you to its first page — and lists its pages in grey beneath. Only the hub
+  // you are in is open, so the menu stays short. Collapsed to icons the same
+  // rows remain, as icons.
+  type Hub = {
+    key: string
+    label: string
+    Icon: typeof Home
+    color: string
+    pages: { href: string; label: string; Icon: typeof Home; badge?: boolean }[]
+  }
+  const hub = ({ key, label, Icon, color, pages }: Hub) => {
+    const open = pages.some((p) => pathname.startsWith(p.href))
+    const hasBadge = patientId && pages.some((p) => p.badge)
+    return (
+      <Fragment key={key}>
+        <SidebarMenuItem>
+          <SidebarMenuButton asChild tooltip={label} className={open ? "font-medium" : undefined}>
+            <Link href={pages[0].href} aria-expanded={open} className="relative">
+              <Icon className={color} />
+              <span className="flex-1 truncate group-data-[collapsible=icon]/sidebar:hidden">{label}</span>
+              {/* shut, the hub stands in for its Documents row */}
+              {!open && hasBadge && <DocumentRunBadge patientId={patientId} dot={collapsed} />}
+              <ChevronRight className={`text-sidebar-foreground/50 transition-transform group-data-[collapsible=icon]/sidebar:hidden ${open ? "rotate-90" : ""}`} />
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+        {open && (
+          <li>
+            <ul className="flex flex-col gap-1 rounded-md bg-sidebar-accent/40 py-1 pl-3 group-data-[collapsible=icon]/sidebar:pl-0">
+              {pages.map((p) => (
+                <SidebarMenuItem key={p.href}>
+                  <SidebarMenuButton asChild isActive={pathname.startsWith(p.href)} tooltip={p.label} className="h-8">
+                    <Link href={p.href} className="relative">
+                      <p.Icon className="text-sidebar-foreground/60" />
+                      <span className="flex-1 truncate group-data-[collapsible=icon]/sidebar:hidden">{p.label}</span>
+                      {p.badge && patientId && <DocumentRunBadge patientId={patientId} dot={collapsed} />}
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </ul>
+          </li>
+        )}
+      </Fragment>
+    )
+  }
+
+  const patientHubs: Hub[] = patientId
+    ? PATIENT_SECTION_GROUPS.map((g) => ({
+        key: g.key,
+        label: t(g.key),
+        Icon: g.Icon,
+        color: g.color,
+        pages: PATIENT_SECTIONS.filter((sec) => g.segments.includes(sec.segment)).map((sec) => ({
+          href: `/patients/${patientId}/${sec.segment}`,
+          label: tp(sec.key),
+          Icon: sec.Icon,
+          badge: sec.segment === "documents",
+        })),
+      }))
+    : []
+  const adminHub: Hub = {
+    key: "admin",
+    label: t(isHousehold ? "Server" : "Admin"),
+    Icon: Shield,
+    color: "text-rose-600 dark:text-rose-400",
+    pages: adminItems.map((i) => ({ href: i.href, label: i.label, Icon: i.icon })),
+  }
+
+  const [userMenu, setUserMenu] = useState(false)
 
   return (
     <Sidebar collapsible="icon">
@@ -178,64 +247,26 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
                     </SidebarMenuButton>
                   </SidebarMenuItem>
 
-                  {/* Collapsed to icons there is no room for a nested tree, so
-                      the sections become icon rows. The stripe belongs to the
-                      group, not to each button — per-button borders break
-                      wherever the menu's row gap falls. */}
-                  {item.href === "/patients" && patientId && collapsed && (
-                    <li>
-                      <ul className="flex flex-col gap-1 border-l-2 border-sidebar-border pl-0.5">
-                        {PATIENT_SECTIONS.map(({ key, segment, Icon, tint }) => {
-                          const href = `/patients/${patientId}/${segment}`
-                          return (
-                            <SidebarMenuItem key={segment}>
-                              <SidebarMenuButton asChild isActive={pathname.startsWith(href)} tooltip={tp(key)}>
-                                <Link href={href} className="relative">
-                                  <Icon className={textTint(tint)} />
-                                  <span>{tp(key)}</span>
-                                  {segment === "documents" && <DocumentRunBadge patientId={patientId} dot />}
-                                </Link>
-                              </SidebarMenuButton>
-                            </SidebarMenuItem>
-                          )
-                        })}
-                      </ul>
-                    </li>
-                  )}
-
-                  {/* Contextual patient sections, nested under Patients (#77).
-                      In an <li>: SidebarMenuSub is a <ul>, and a <ul> may not be a
-                      direct child of another <ul> — the browser hoists it out, the
-                      DOM stops matching the server HTML, hydration fails (React
-                      #418) and the client router never takes over. That is why only
-                      every second click navigated, and why it happened on patient
-                      pages: this subtree only renders there. */}
-                  {item.href === "/patients" && patientId && !collapsed && (
-                    <li>
-                    <SidebarMenuSub>
-                      <SidebarMenuSubItem>
-                        <SidebarMenuSubButton asChild isActive={pathname === `/patients/${patientId}`}>
+                  {/* The patient you are in, then its hubs (#77). All of these
+                      are <li> in the menu's <ul>: anything else gets hoisted out
+                      by the browser, the DOM stops matching the server HTML,
+                      hydration fails (React #418) and the client router never
+                      takes over — only every second click navigated. */}
+                  {item.href === "/patients" && patientId && (
+                    <>
+                      <SidebarMenuItem>
+                        <SidebarMenuButton asChild isActive={pathname === `/patients/${patientId}`} tooltip={patientName ?? tp("Details")}>
                           <Link href={`/patients/${patientId}`}>
+                            <UserRound className="text-sidebar-foreground/60" />
                             <span className="truncate font-medium">{patientName ?? tp("Details")}</span>
                           </Link>
-                        </SidebarMenuSubButton>
-                      </SidebarMenuSubItem>
-                      {PATIENT_SECTIONS.map(({ key, segment, Icon, tint }) => {
-                        const href = `/patients/${patientId}/${segment}`
-                        return (
-                          <SidebarMenuSubItem key={segment}>
-                            <SidebarMenuSubButton asChild isActive={pathname.startsWith(href)}>
-                              <Link href={href}>
-                                <Icon className={textTint(tint)} />
-                                <span>{tp(key)}</span>
-                                {segment === "documents" && <DocumentRunBadge patientId={patientId} />}
-                              </Link>
-                            </SidebarMenuSubButton>
-                          </SidebarMenuSubItem>
-                        )
-                      })}
-                    </SidebarMenuSub>
-                    </li>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                      {patientHubs.map(hub)}
+                      <li aria-hidden className="py-1">
+                        <SidebarSeparator />
+                      </li>
+                    </>
                   )}
                 </Fragment>
               ))}
@@ -271,23 +302,8 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
           <>
             <SidebarSeparator />
             <SidebarGroup>
-              <SidebarGroupLabel>
-                <Shield className="mr-1.5 size-3" />
-                {t(isHousehold ? "Server" : "Admin")}
-              </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
-                  {adminItems.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton asChild isActive={isActive(item.href)} tooltip={item.label}>
-                        <Link href={item.href}>
-                          <item.icon className={item.color} />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
+                <SidebarMenu>{hub(adminHub)}</SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
           </>
@@ -306,43 +322,73 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
               <span>{t("Collapse")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}>
-              {/* both rendered, the class on <html> picks one: the server does not know the
-                  theme, and a branch on resolvedTheme broke hydration in dark mode */}
-              <Sun className="hidden size-4 dark:block" />
-              <Moon className="size-4 dark:hidden" />
-              <span className="hidden dark:inline">{t("LightMode")}</span>
-              <span className="dark:hidden">{t("DarkMode")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton onClick={toggleHighContrast}>
-              <Contrast className="size-4" />
-              <span>{highContrast ? t("StandardContrast") : t("HighContrast")}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
+          {/* Theme, contrast and sign-out sit behind the user row: things you
+              reach for once a week do not each need a line of their own. */}
+          <SidebarMenuItem
+            className="relative"
+            onKeyDown={(e) => { if (e.key === "Escape") setUserMenu(false) }}
+          >
+            {userMenu && (
+              <>
+                {/* backdrop catches outside clicks */}
+                <div className="fixed inset-0 z-40" onClick={() => setUserMenu(false)} />
+                <div
+                  role="menu"
+                  aria-label={t("UserMenu")}
+                  className="absolute bottom-full left-0 z-50 mb-1 w-56 rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg"
+                  onClick={() => setUserMenu(false)}
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
+                    onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+                  >
+                    {/* both rendered, the class on <html> picks one: a branch on
+                        resolvedTheme broke hydration in dark mode */}
+                    <Sun className="hidden size-4 dark:block" />
+                    <Moon className="size-4 dark:hidden" />
+                    <span className="hidden dark:inline">{t("LightMode")}</span>
+                    <span className="dark:hidden">{t("DarkMode")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
+                    onClick={toggleHighContrast}
+                  >
+                    <Contrast className="size-4" />
+                    <span>{highContrast ? t("StandardContrast") : t("HighContrast")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm text-destructive hover:bg-destructive/10"
+                    onClick={() => signOut({ callbackUrl: "/login" })}
+                  >
+                    <LogOut className="size-4" />
+                    <span>{t("Logout")}</span>
+                  </button>
+                </div>
+              </>
+            )}
             <SidebarMenuButton
-              className="text-destructive hover:text-destructive hover:bg-destructive/10"
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              aria-haspopup="menu"
+              aria-expanded={userMenu}
+              aria-label={t("UserMenu")}
+              onClick={() => setUserMenu((o) => !o)}
+              className="group-data-[collapsible=icon]/sidebar:px-0.5"
             >
-              <LogOut className="size-4" />
-              <span>{t("Logout")}</span>
+              <Avatar className="size-7 shrink-0">
+                <AvatarFallback className="text-xs bg-sidebar-accent text-sidebar-accent-foreground">
+                  {userName ? userName.charAt(0).toUpperCase() : <User className="size-4" />}
+                </AvatarFallback>
+              </Avatar>
+              <span className="flex-1 truncate text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]/sidebar:hidden">{userName || t("UserMenu")}</span>
+              <ChevronsUpDown className="text-sidebar-foreground/50 group-data-[collapsible=icon]/sidebar:hidden" />
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-
-        {userName && (
-          <div className="flex items-center gap-2 px-2 pb-1 group-data-[collapsible=icon]/sidebar:justify-center">
-            <Avatar className="size-7 shrink-0">
-              <AvatarFallback className="text-xs bg-sidebar-accent text-sidebar-accent-foreground">
-                {userName.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className="truncate text-xs text-sidebar-foreground/70 group-data-[collapsible=icon]/sidebar:hidden">{userName}</span>
-          </div>
-        )}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

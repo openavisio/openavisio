@@ -7,6 +7,7 @@ here only with a quote that stands in the report, and never with a score.
 import re
 
 from extraction import _LANGUAGE_NAMES, _load_prompt
+from backend import defuse
 from intake import _ask
 
 PROMPT = _load_prompt("development.md")
@@ -33,8 +34,8 @@ def read_development(text: str, model: str | None = None, language: str = "en",
     lang = _LANGUAGE_NAMES.get(language, "English")
     prompt = (f"JSON keys and the values of place, domain and outcome stay in English; names, reasons and quotes stay in "
               f"the report's language (the family reads {lang}).\n\n{PROMPT}\n\n"
-              f"--- KNOWN ABILITIES ---\n{chr(10).join(abilities) or '(none)'}\n--- END ---\n\n"
-              f"--- REPORT ---\n{text}\n--- END ---")
+              f"--- KNOWN ABILITIES ---\n{defuse(chr(10).join(abilities)) or '(none)'}\n--- END ---\n\n"
+              f"--- REPORT ---\n{defuse(text)}\n--- END ---")
     raw = _ask(prompt, model)
     plain = _norm(text)
     found = []

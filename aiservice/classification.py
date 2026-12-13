@@ -6,7 +6,7 @@ import json
 import logging
 from datetime import date
 
-from backend import get_backend, get_model, get_num_ctx
+from backend import defuse, get_backend, get_model, get_num_ctx
 from extraction import _LANGUAGE_NAMES, _load_prompt, _parse_llm_response
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ def classify_document(text: str, filename: str | None = None, model: str | None 
 
     lang_name = _LANGUAGE_NAMES.get(language, "English")
     lang_line = f"Respond in {lang_name}. JSON keys must remain in English.\n\n"
-    prompt = lang_line + CLASSIFICATION_PROMPT + f"\n\nFilename: {filename or 'unknown'}\n\n--- DOCUMENT TEXT ---\n{text[:4000]}\n--- END ---"
+    prompt = lang_line + CLASSIFICATION_PROMPT + f"\n\nFilename: {filename or 'unknown'}\n\n--- DOCUMENT TEXT ---\n{defuse(text[:4000])}\n--- END ---"
 
     response = get_backend().chat(model, [{"role": "user", "content": prompt}],
                                   num_ctx=get_num_ctx("classify"), think=False)

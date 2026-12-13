@@ -206,7 +206,7 @@ case "$AI_BACKEND_VAL" in
     OLLAMA_URL_VAL=$(ask OLLAMA_URL "Ollama URL (local or network, e.g. http://192.168.1.10:11434)" "http://localhost:11434")
     set_env OLLAMA_URL "$OLLAMA_URL_VAL"
     info "Model selection (extract, classify, chat, vision) is configured in the admin UI after first login."
-    info "Pull models in Ollama first — recommended: medgemma:27b, gemma4:31b, qwen3-embedding:4b, glm-ocr"
+    info "Pull models in Ollama first — recommended: qwen3.6:27b-mtp-q4_K_M, qwen3-embedding:4b, glm-ocr:Q8_0 (docs/models.md)"
     ;;
   vllm)
     VLLM_URL_VAL=$(ask VLLM_URL "vLLM endpoint URL" "http://vllm:8000")

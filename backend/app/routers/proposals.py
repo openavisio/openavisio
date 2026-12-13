@@ -253,7 +253,7 @@ async def document_novelty(patient_id: uuid.UUID, user: User = Depends(get_curre
                 items.append(("medications", ("med", _norm_condition(x["name"]), _norm_dosage(x.get("dosage") or ""))))
         for x in ej.get("observations") or []:
             num = parse_number(x.get("value"))
-            items.append(("observations", ("obs", canonical_code(x.get("type")) or _norm_condition(x.get("type") or ""),
+            items.append(("observations", ("obs", canonical_code(x.get("type"), x.get("panel")) or _norm_condition(x.get("type") or ""),
                                            (x.get("date") or dd)[:10], num if num is not None else str(x.get("value")))))
         new = {"diagnoses": 0, "medications": 0, "observations": 0}
         sources: dict[uuid.UUID, int] = {}

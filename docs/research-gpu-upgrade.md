@@ -1,5 +1,9 @@
 # Research: GPU upgrade for the shared AI host — PRO 6000 vs DGX Spark vs dual 3090
 
+> **Decided (2026-07-27, #202):** `alibayram/medgemma:27b` is out. The default for extraction,
+> classification and chat is `qwen3.6:27b`, with `gemma4:26b` as the documented alternative.
+> Current guidance: `docs/models.md`. The research below is kept as it was written.
+
 *Researched 2026-07-08 against primary sources (NVIDIA spec pages, geizhals.de listings, ggml-org
 llama.cpp benches, Ollama/LMSYS/vLLM benchmark posts). Context: one Ollama/vLLM host serves all
 customer Deployments (ADR 024); today an RTX 3090 24 GB runs `glm-ocr` (~2 GB) + one 17–18 GB

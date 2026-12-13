@@ -4,7 +4,7 @@
     "tasks": [
       "extract"
     ],
-    "hint": "Fine-tuned for clinical text — recommended for extraction",
+    "hint": "Fine-tuned for clinical text. No longer the recommendation: qwen3.6:27b extracts better from German documents (docs/models.md)",
     "tags": [
       "medical"
     ]
@@ -37,11 +37,12 @@
   {
     "pattern": "qwen3.6",
     "tasks": [
+      "extract",
       "classify",
       "chat",
       "vision"
     ],
-    "hint": "Newest Qwen line (27b/35b, multimodal, 256K) — agentic-coding focus, no OCR claims; 27b fits 24GB",
+    "hint": "Recommended for extraction, classification and chat — the reference configuration (docs/models.md); 27b fits 24GB. Not an OCR model",
     "tags": [
       "general",
       "multimodal"

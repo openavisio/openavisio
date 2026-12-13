@@ -51,6 +51,9 @@ export function LabResultGroups({ observations }: { observations: Obs[] }) {
   const [view, setView] = useState<"matrix" | "cards">(distinctDates >= 2 ? "matrix" : "cards");
 
   function label(o: Obs) {
+    // #81: a white cell counted under the microscope is its own parameter
+    const base = o.code?.endsWith("_micro") ? o.code.slice(0, -"_micro".length) : null;
+    if (base && CBC_I18N.has(base)) return t("Microscopic", { name: t(`param_${base}`) });
     return o.code && CBC_I18N.has(o.code) ? t(`param_${o.code}`) : o.code_display || t("UnknownTest");
   }
   function refText(o: Obs) {

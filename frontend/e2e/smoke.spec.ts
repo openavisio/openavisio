@@ -189,6 +189,19 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   await page.getByRole("button", { name: /Close|Schließen/ }).click();
   await expect(page).not.toHaveURL(/chat=1/);
 
+  // The sidebar shows the patient's sections as hubs (Azure DevOps style):
+  // only the hub of the current page lists its pages; a click on a hub goes
+  // to that hub's first page and opens it.
+  const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+  await expect(sidebar.locator('a[href$="/carer-updates"]')).toHaveCount(0);
+  await sidebar.getByRole("link", { name: /^(Alltag|Everyday)$/ }).click();
+  await page.waitForURL(/\/care-notes$/);
+  await expect(sidebar.locator('a[href$="/carer-updates"]')).toBeVisible();
+  await sidebar.getByRole("link", { name: /^(Papierkram|Paperwork)$/ }).click();
+  await page.waitForURL(/\/intake-forms$/);
+  await expect(sidebar.locator('a[href$="/expenses"]')).toBeVisible();
+  await expect(sidebar.locator('a[href$="/carer-updates"]')).toHaveCount(0);
+
   // The second click is the actual test: a <div> in a <ul>, a stray loading.tsx —
   // each of those broke *this* click while the first one still worked.
   await page.locator('a[href="/settings"]').first().click();
@@ -282,7 +295,9 @@ test("a page hydrates in dark mode without an error", async ({ page, request }) 
   await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
   // a full server render with the sidebar in it
   await page.reload();
-  await expect(page.getByRole("button", { name: /Helles Design|Light mode/ })).toBeVisible();
+  // the theme switch now sits in the account menu at the foot of the sidebar
+  await page.getByRole("button", { name: /^(Konto|Account)$/ }).click();
+  await expect(page.getByRole("menuitem", { name: /Helles Design|Light mode/ })).toBeVisible();
 
   expect(errors).toEqual([]);
 });

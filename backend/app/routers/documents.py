@@ -41,7 +41,7 @@ def obs_key_of(obs: dict, doc_date: str | None = None) -> tuple:
     from app.services.lab_codes import canonical_code, parse_number
     raw, number = obs.get("value"), parse_number(obs.get("value"))
     text = None if number is not None or raw is None else str(raw)
-    return _obs_key(canonical_code(obs.get("type")), obs.get("type"), obs.get("date") or doc_date, number, text)
+    return _obs_key(canonical_code(obs.get("type"), obs.get("panel")), obs.get("type"), obs.get("date") or doc_date, number, text)
 
 
 def _norm_dosage(text: str) -> str:
@@ -458,7 +458,7 @@ async def verify_document(
             value_quantity = parse_number(raw_val)
             value_string = None if value_quantity is not None or raw_val is None else str(raw_val)
             display = obs_data.get("type")
-            code = canonical_code(display)
+            code = canonical_code(display, obs_data.get("panel"))
             ref_raw = obs_data.get("reference_range")
             ref_low, ref_high = parse_reference_range(ref_raw)
             # Canonical panel from the analyte (stable), else the normalised heading (ADR 029).

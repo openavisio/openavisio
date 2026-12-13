@@ -10,7 +10,7 @@ import re
 from typing import Optional
 
 
-from backend import get_backend, get_model, get_num_ctx
+from backend import defuse, get_backend, get_model, get_num_ctx
 from lab_table import parse_lab_tables
 
 logger = logging.getLogger(__name__)
@@ -61,7 +61,7 @@ def _lang_reminder(language: str) -> str:
 
 def call_ollama_text(text: str, model: str, language: str = "en") -> dict:
     """Send extracted text to backend for structured extraction. Retries once on bad JSON."""
-    prompt = (f"{_lang_line(language)}{EXTRACTION_PROMPT}\n\n--- DOCUMENT TEXT ---\n{text}\n--- END ---"
+    prompt = (f"{_lang_line(language)}{EXTRACTION_PROMPT}\n\n--- DOCUMENT TEXT ---\n{defuse(text)}\n--- END ---"
               f"{_lang_reminder(language)}")
     messages = [{"role": "user", "content": prompt}]
     nctx = get_num_ctx("extract")

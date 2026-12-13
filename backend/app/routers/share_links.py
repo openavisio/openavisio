@@ -6,6 +6,7 @@ Two sides:
 - External specialists open the anonymous, token-only public endpoints (no auth).
 """
 
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -16,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.encryption import decrypt_document, encrypt_document
+from app.core.ratelimit import enforce
 from app.core.storage import get_storage
 from app.deps import get_current_user
 from app.models.audit import AuditLog
@@ -33,8 +35,10 @@ from app.schemas.share_link import (
     ShareLinkCreateRequest,
     ShareLinkDocumentDto,
     ShareLinkDto,
+    ShareLinkEmailRequest,
     ShareLinkHandoutDto,
 )
+from app.services import email as mail
 from app.services import handout as handouts
 from app.services.share_link import (
     generate_token,
@@ -214,6 +218,41 @@ async def create_share_link(
     base = settings.app_url.rstrip("/") if settings.app_url else ""
     dto = await _link_dto(link, db, now)
     return ShareLinkCreatedDto(**dto.model_dump(), url=f"{base}/share/{token}")
+
+
+@router.post("/patients/{patient_id}/share-links/{link_id}/email", status_code=204)
+async def email_share_link(
+    patient_id: uuid.UUID,
+    link_id: uuid.UUID,
+    body: ShareLinkEmailRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mail the link to one recipient (#33). Additive: copying the link stays the default."""
+    await require_share_management(patient_id, user, db)
+    link = await _get_managed_link(link_id, patient_id, db)
+    if link_status(link, datetime.now(UTC)) != "active":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This link is no longer active.")
+    # Only the hash is stored, so the link cannot be rebuilt here: whoever asks
+    # to mail it must hold it, which is true right after creating it.
+    if not secrets.compare_digest(hash_token(body.token), link.token_hash):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The link does not match.")
+    # an open relay for one's own account is still an open relay
+    await enforce(f"rl:sharemail:user:{user.id}", limit=10, window_seconds=3600)
+
+    # a name is free text and ends up in the subject line
+    sender = " ".join((" ".join(filter(None, [user.first_name, user.last_name])) or user.email).split())[:80]
+    url = f"{settings.app_url.rstrip('/')}/share/{body.token}"
+    sent = await mail.send_share_link_email(db, body.email, url, sender, link.expires_at) if settings.app_url else None
+    if sent is None:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="E-mail is not set up on this server. Copy the link instead.")
+    if not sent:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY,
+                            detail="The e-mail could not be sent. Copy the link instead.")
+    _audit(db, user, "emailed", link.id, {"recipient": body.email})
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/patients/{patient_id}/share-links", response_model=list[ShareLinkDto])

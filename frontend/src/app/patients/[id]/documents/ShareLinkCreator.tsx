@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Link2, Check, Copy, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createShareLinkAction } from "../share-link-actions";
+import { ShareLinkMail } from "../ShareLinkMail";
 
 const EXPIRY_OPTIONS = [7, 30, 90];
 
@@ -16,6 +17,7 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
   function create() {
@@ -25,6 +27,7 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
       if (r.error) setError(r.error);
       else {
         setCreatedUrl(r.url ?? "");
+        setCreatedId(r.id ?? null);
         onCreated?.();
       }
     });
@@ -59,6 +62,7 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
             {copied ? t("copied") : t("copy")}
           </button>
         </div>
+        {createdId && createdUrl && <ShareLinkMail patientId={patientId} linkId={createdId} url={createdUrl} />}
         <button onClick={onDone} className="text-sm text-muted-foreground hover:text-foreground">
           {t("done")}
         </button>

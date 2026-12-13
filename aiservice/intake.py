@@ -8,7 +8,7 @@ source that was actually offered to it.
 import json
 import logging
 
-from backend import get_backend, get_model, get_num_ctx
+from backend import defuse, get_backend, get_model, get_num_ctx
 from extraction import _LANGUAGE_NAMES, _load_prompt, _parse_llm_response
 
 logger = logging.getLogger(__name__)
@@ -40,8 +40,8 @@ def read_questions(text: str, model: str | None = None, language: str = "en",
     lang = _LANGUAGE_NAMES.get(language, "English")
     prompt = (f"JSON keys and the values of kind and aging stay in English; the question text stays in the "
               f"form's language (the family reads {lang}).\n\n{QUESTIONS_PROMPT}\n\n"
-              f"--- KNOWN ABILITIES ---\n{chr(10).join(abilities) or '(none)'}\n--- END ---\n\n"
-              f"--- FORM TEXT ---\n{text}\n--- END ---")
+              f"--- KNOWN ABILITIES ---\n{defuse(chr(10).join(abilities)) or '(none)'}\n--- END ---\n\n"
+              f"--- FORM TEXT ---\n{defuse(text)}\n--- END ---")
     out = []
     for q in _ask(prompt, model).get("questions") or []:
         if not isinstance(q, dict) or not str(q.get("text") or "").strip():
@@ -69,8 +69,8 @@ def answer_questions(questions: list[dict], context: list[dict], model: str | No
                          for i, q in enumerate(questions, 1))
     lang = _LANGUAGE_NAMES.get(language, "English")
     prompt = (f"Write answers in the language of the question; if unsure, in {lang}. JSON keys stay in English."
-              f"\n\n{ANSWER_PROMPT}\n\n--- RECORD ---\n{record}\n--- END RECORD ---\n\n"
-              f"--- QUESTIONS ---\n{numbered}\n--- END QUESTIONS ---")
+              f"\n\n{ANSWER_PROMPT}\n\n--- RECORD ---\n{defuse(record)}\n--- END RECORD ---\n\n"
+              f"--- QUESTIONS ---\n{defuse(numbered)}\n--- END QUESTIONS ---")
     by_q = {}
     for a in _ask(prompt, model).get("answers") or []:
         if isinstance(a, dict) and isinstance(a.get("q"), int):

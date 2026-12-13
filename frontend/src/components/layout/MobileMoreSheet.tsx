@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import {
   Home, Users, UsersRound, Share2, Settings, Star, Shield, Menu,
   Sun, Moon, Contrast, LogOut, MonitorDot, Building, UserCog, Building2,
   UserPlus, ClipboardList, ScrollText, Bot, BadgeCheck,
-  HeartHandshake,
+  HeartHandshake, ChevronRight,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { signOut } from "next-auth/react";
@@ -66,6 +67,13 @@ export function MobileMoreSheet({
     ? (hosted ? [] : allAdminItems.filter((i) => !familyPages.includes(i.href)))
     : hosted ? allAdminItems.filter((i) => familyPages.includes(i.href)) : allAdminItems;
 
+  // Admin is one row that opens, as in the sidebar; open by itself only while
+  // you are on one of its pages. null: follow the page.
+  const pathname = usePathname();
+  const onAdmin = adminItems.some((i) => pathname.startsWith(i.href));
+  const [adminFold, setAdminFold] = useState<boolean | null>(null);
+  const adminOpen = adminFold ?? onAdmin;
+
   const row = "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent";
 
   return (
@@ -106,12 +114,19 @@ export function MobileMoreSheet({
 
           {adminItems.length > 0 && (
             <>
-              <div className="mt-3 mb-1 flex items-center gap-1.5 px-3 text-xs font-medium text-muted-foreground">
-                <Shield className="size-3" />
-                {t(isHousehold ? "Server" : "Admin")}
-              </div>
-              {adminItems.map(({ href, label, Icon }) => (
-                <Link key={href} href={href} className={row}>
+              <button
+                type="button"
+                aria-expanded={adminOpen}
+                // the sheet closes on any click in the nav; this row only opens or shuts
+                onClick={(e) => { e.stopPropagation(); setAdminFold(!adminOpen); }}
+                className={`${row} mt-3 w-full border-t pt-3 text-left`}
+              >
+                <Shield className="size-5 text-rose-600 dark:text-rose-400" />
+                <span className="flex-1">{t(isHousehold ? "Server" : "Admin")}</span>
+                <ChevronRight className={`size-4 text-muted-foreground transition-transform ${adminOpen ? "rotate-90" : ""}`} />
+              </button>
+              {adminOpen && adminItems.map(({ href, label, Icon }) => (
+                <Link key={href} href={href} className={`${row} ml-4`}>
                   <Icon className="size-5 text-muted-foreground" />
                   <span>{label}</span>
                 </Link>

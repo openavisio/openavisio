@@ -42,7 +42,7 @@ async def create_observation(
     from app.services.lab_codes import canonical_code, parse_reference_range, resolve_panel
 
     data = body.model_dump()
-    data["code"] = data.get("code") or canonical_code(data.get("code_display"))
+    data["code"] = data.get("code") or canonical_code(data.get("code_display"), data.get("panel"))
     data["panel"] = resolve_panel(data["code"], data.get("panel"))  # ADR 029
     if data.get("reference_range") and data.get("ref_low") is None and data.get("ref_high") is None:
         data["ref_low"], data["ref_high"] = parse_reference_range(data["reference_range"])

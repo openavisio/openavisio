@@ -121,6 +121,11 @@ _T = {
         "run_line_patient": "{n} documents have been processed for {patient}.",
         "run_failed": "Failed: {n}.",
         "run_button": "View documents",
+        "share_subject": "{sender} shares documents with you",
+        "share_line": "{sender} has shared documents with you through OpenAvisio ({org}).",
+        "share_expires": "The link works until {date}. Anyone who has it can open the documents, so please do not pass it on.",
+        "share_here": "Open the documents: {url}",
+        "share_button": "Open documents",
         "care_subject": "You have been added as a caregiver for {patient}",
         "care_title": "Caregiver access granted",
         "care_line": "You have been granted access to the patient record for {patient} in OpenAvisio.",
@@ -166,6 +171,11 @@ _T = {
         "run_line_patient": "Für {patient} sind {n} Dokumente fertig verarbeitet.",
         "run_failed": "Fehlgeschlagen: {n}.",
         "run_button": "Dokumente ansehen",
+        "share_subject": "{sender} teilt Dokumente mit Ihnen",
+        "share_line": "{sender} hat über OpenAvisio ({org}) Dokumente mit Ihnen geteilt.",
+        "share_expires": "Der Link gilt bis {date}. Wer ihn hat, kann die Dokumente öffnen. Bitte geben Sie ihn nicht weiter.",
+        "share_here": "Dokumente öffnen: {url}",
+        "share_button": "Dokumente öffnen",
         "care_subject": "Du hast Zugriff auf die Akte von {patient}",
         "care_title": "Zugriff erteilt",
         "care_line": "Du hast in OpenAvisio Zugriff auf die Akte von {patient} bekommen.",
@@ -509,6 +519,37 @@ async def send_invitation_email(to_email: str, token: str, inviter_id: str | Non
         await _send_all(smtp_cfg, [to_email], subject, html, text, "Invitation")
     except Exception as exc:
         logger.warning("send_invitation_email failed: %s", exc)
+
+
+# ---------------------------------------------------------------------------
+# Share link
+# ---------------------------------------------------------------------------
+
+async def send_share_link_email(db, to_email: str, url: str, sender: str, expires_at) -> bool | None:
+    """The share link to an outside recipient (#33). None: no SMTP configured; False: sending failed.
+
+    Says who shares and until when, and nothing about whom or what (ADR 054):
+    the mail travels unencrypted to an address outside the Deployment.
+    """
+    smtp_cfg = await _get_smtp_config(db)
+    if not smtp_cfg:
+        return None
+    lang, org_name = await _org(db)
+    t = _T[lang]
+    subject = t["share_subject"].format(sender=sender)
+    line = t["share_line"].format(sender=sender, org=org_name)
+    expires = t["share_expires"].format(date=expires_at.strftime("%d.%m.%Y" if lang == "de" else "%Y-%m-%d"))
+    text = "\n".join([line, "", t["share_here"].format(url=url), "", expires, "", t["footer"]])
+    html = _page(lang, f"""  <h2 style="font-size:17px;margin-bottom:2px">{escape(subject)}</h2>
+  <p>{escape(line)}</p>
+  {_button(url, t["share_button"])}
+  <p>{escape(expires)}</p>""")
+    try:
+        await asyncio.get_event_loop().run_in_executor(None, _send_smtp, smtp_cfg, to_email, subject, html, text)
+    except Exception as exc:
+        logger.warning("send_share_link_email failed: %s", exc)
+        return False
+    return True
 
 
 # ---------------------------------------------------------------------------

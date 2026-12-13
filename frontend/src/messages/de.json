@@ -30,7 +30,12 @@
     "HealthPortal": "Gesundheitsakte",
     "Sidebar": "Seitenleiste",
     "Navigation": "Navigation",
-    "ToggleSidebar": "Seitenleiste ein- oder ausblenden"
+    "ToggleSidebar": "Seitenleiste ein- oder ausblenden",
+    "GroupOverview": "Auf einen Blick",
+    "GroupEveryday": "Alltag",
+    "GroupMedical": "Medizin",
+    "GroupPaperwork": "Papierkram",
+    "UserMenu": "Konto"
   },
   "Auth": {
     "Login": "Anmelden",
@@ -203,6 +208,7 @@
     "param_monocytes": "Monozyten",
     "param_eosinophils": "Eosinophile",
     "param_basophils": "Basophile",
+    "Microscopic": "{name} (mikroskopisch)",
     "DeletePanel": "Diese Werte löschen",
     "DeletePanelConfirm": "Alle {count} Werte dieser Karte löschen?",
     "viewTrend": "Verlauf",
@@ -733,7 +739,17 @@
     "addSelected": "Auswahl hinzufügen",
     "adding": "Wird hinzugefügt…",
     "cancel": "Abbrechen",
-    "withHandout": "Infoblatt"
+    "withHandout": "Infoblatt",
+    "mailLabel": "Oder per E-Mail schicken",
+    "mailPlaceholder": "praxis@beispiel.de",
+    "mailSend": "Senden",
+    "mailSending": "Wird gesendet…",
+    "mailSent": "An {email} gesendet",
+    "mailHint": "Die Mail nennt deinen Namen und das Ablaufdatum, nicht den Namen des Patienten. Wer die Mail liest, kann die Dokumente öffnen.",
+    "mailInvalid": "Das ist keine gültige E-Mail-Adresse.",
+    "mailTooMany": "Zu viele Mails in kurzer Zeit. Versuch es später noch einmal oder kopiere den Link.",
+    "mailNotSetUp": "Auf diesem Server ist kein Mailversand eingerichtet. Kopiere den Link stattdessen.",
+    "mailFailed": "Die Mail konnte nicht gesendet werden. Kopiere den Link stattdessen."
   },
   "PublicShare": {
     "validUntil": "Gültig bis {date}",

@@ -2736,6 +2736,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{patient_id}/share-links/{link_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email Share Link
+         * @description Mail the link to one recipient (#33). Additive: copying the link stays the default.
+         */
+        post: operations["email_share_link_api_patients__patient_id__share_links__link_id__email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{patient_id}/share-links/{link_id}/documents": {
         parameters: {
             query?: never;
@@ -5825,6 +5845,20 @@ export interface components {
             access_count: number;
             /** Last Accessed At */
             last_accessed_at: string | null;
+        };
+        /**
+         * ShareLinkEmailRequest
+         * @description Send the link to one address (#33). The server keeps only the token's hash,
+         *     so the caller hands the token back; it proves they hold the link they mail.
+         */
+        ShareLinkEmailRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Token */
+            token: string;
         };
         /** ShareLinkHandoutDto */
         ShareLinkHandoutDto: {
@@ -12715,6 +12749,40 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ShareLinkCreatedDto"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    email_share_link_api_patients__patient_id__share_links__link_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+                link_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareLinkEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

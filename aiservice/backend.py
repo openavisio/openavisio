@@ -5,6 +5,7 @@ Supports Ollama (default), vLLM or any OpenAI-compatible endpoint, and Mock (dev
 
 import logging
 import os
+import re
 from abc import ABC, abstractmethod
 
 import ollama
@@ -52,6 +53,24 @@ def _stop_for_model(model: str) -> list[str] | None:
 def _first_url(raw: str) -> str:
     # ponytail: one host per role; a comma list from before 0.7.1 keeps its first URL
     return raw.split(",")[0].strip()
+
+
+# --- Fences around untrusted text ---
+
+# Prompts put document text between marker lines ("--- DOCUMENT TEXT ---" ...
+# "--- END ---") and tell the model that everything inside is data. A document
+# that prints the closing marker itself would end the fence early and place
+# whatever follows on the instruction side (#63). So marker look-alikes in
+# untrusted text lose their dashes before the text goes into a prompt.
+_MARKER = re.compile(
+    r"-{2,}[ \t]*((?:END|DOCUMENT|CONTEXT|REPORT|FORM|RECORD|QUESTIONS|KNOWN)\b[^\n-]*?)[ \t]*-{2,}",
+    re.IGNORECASE,
+)
+
+
+def defuse(text: str) -> str:
+    """Untrusted text with our fence markers taken out of it."""
+    return _MARKER.sub(lambda m: f"({m.group(1)})", text)
 
 
 # --- Abstract backend ---

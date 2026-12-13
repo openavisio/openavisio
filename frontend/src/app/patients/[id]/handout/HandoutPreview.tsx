@@ -6,6 +6,7 @@ import { TYPES } from "../incidents/IncidentsView";
 import Link from "next/link";
 import { AlertTriangle, Check, Copy, Download, Link2, ShieldAlert } from "lucide-react";
 import { createShareLinkAction } from "../share-link-actions";
+import { ShareLinkMail } from "../ShareLinkMail";
 import { downloadHandoutPdf } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 import type { Handout } from "@/lib/handout";
@@ -38,6 +39,7 @@ export function HandoutPreview({ patientId, handout, children }: { patientId: st
   const [error, setError] = useState("");
   const [expiry, setExpiry] = useState(30);
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
+  const [sharedId, setSharedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [pending, startTransition] = useTransition();
   const sections = handout.sections.filter((s) => s.entries.length);
@@ -69,7 +71,10 @@ export function HandoutPreview({ patientId, handout, children }: { patientId: st
     startTransition(async () => {
       const r = await createShareLinkAction(patientId, [], expiry, { variant: handout.variant, exclude: [...excluded], lang });
       if (r.error) setError(t("ShareError"));
-      else setSharedUrl(r.url ?? "");
+      else {
+        setSharedUrl(r.url ?? "");
+        setSharedId(r.id ?? null);
+      }
     });
   }
 
@@ -125,6 +130,7 @@ export function HandoutPreview({ patientId, handout, children }: { patientId: st
                 {copied ? t("Copied") : t("Copy")}
               </button>
             </div>
+            {sharedId && sharedUrl && <ShareLinkMail patientId={patientId} linkId={sharedId} url={sharedUrl} />}
           </div>
         ) : (
           <div className="flex flex-wrap items-center gap-2">

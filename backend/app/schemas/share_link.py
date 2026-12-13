@@ -3,7 +3,7 @@ from datetime import datetime
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.schemas.common import OrmBase
 from app.services.share_link import EXPIRY_CHOICES
@@ -46,6 +46,14 @@ class ShareLinkCreateRequest(BaseModel):
 
 class ShareLinkAddDocumentsRequest(BaseModel):
     document_ids: list[uuid.UUID]
+
+
+class ShareLinkEmailRequest(BaseModel):
+    """Send the link to one address (#33). The server keeps only the token's hash,
+    so the caller hands the token back; it proves they hold the link they mail."""
+
+    email: EmailStr
+    token: str = Field(min_length=20, max_length=200)
 
 
 class ShareLinkDocumentDto(BaseModel):

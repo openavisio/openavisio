@@ -368,3 +368,94 @@ async def test_patient_erasure_deletes_links_items_and_access_logs(client: Async
     accessed = (await db.execute(select(AuditLog).where(
         AuditLog.entity_type == "DocumentShareLink", AuditLog.action == "accessed"))).scalars().all()
     assert accessed == []
+
+
+# --- mailing the link (#33) --------------------------------------------------
+
+async def _mailable_link(client: AsyncClient, db: AsyncSession, monkeypatch, email: str = "mail_owner@t.com"):
+    """An owner with one fresh link, and a mailbox that records instead of sending."""
+    from app.core.config import settings
+    from app.services import email as mail
+
+    sent: list[tuple] = []
+
+    async def _smtp(_db):
+        return {"host": "smtp.test"}
+
+    monkeypatch.setattr(settings, "app_url", "https://akte.test")
+    monkeypatch.setattr(mail, "_get_smtp_config", _smtp)
+    monkeypatch.setattr(mail, "_send_smtp", lambda cfg, to, subject, html, text: sent.append((to, subject, html, text)))
+
+    owner = await _user(db, email)
+    patient = await _patient(db, owner)
+    doc = await _document(db, patient, owner)
+    h = await _auth(client, email)
+    r = await client.post(f"/api/patients/{patient.id}/share-links",
+                          json={"document_ids": [str(doc.id)], "expiry_days": 30}, headers=h)
+    assert r.status_code == 201, r.text
+    link = r.json()
+    return patient, link, h, sent
+
+
+async def test_owner_can_mail_the_link_and_it_is_audited(client: AsyncClient, db: AsyncSession, monkeypatch):
+    patient, link, h, sent = await _mailable_link(client, db, monkeypatch)
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "praxis@example.org", "token": _token_of(link["url"])}, headers=h)
+    assert r.status_code == 204, r.text
+
+    (to, subject, html, text), = sent
+    assert to == "praxis@example.org"
+    assert link["url"] in text and link["url"] in html
+    # ADR 054: who shares and until when, never whom the documents are about
+    for part in (subject, html, text):
+        assert "Emma" not in part and "befund" not in part
+
+    row = (await db.execute(select(AuditLog).where(
+        AuditLog.entity_type == "DocumentShareLink", AuditLog.entity_id == link["id"], AuditLog.action == "emailed",
+    ))).scalar_one()
+    assert row.changes == {"recipient": "praxis@example.org"}
+
+
+async def test_mailing_needs_the_link_itself(client: AsyncClient, db: AsyncSession, monkeypatch):
+    """Knowing a link's id is not holding the link: without its token nothing is sent."""
+    patient, link, h, sent = await _mailable_link(client, db, monkeypatch, "mail_token@t.com")
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "praxis@example.org", "token": "x" * 43}, headers=h)
+    assert r.status_code == 400
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "not-an-address", "token": _token_of(link["url"])}, headers=h)
+    assert r.status_code == 422
+    assert sent == []
+
+
+async def test_a_revoked_link_is_not_mailed(client: AsyncClient, db: AsyncSession, monkeypatch):
+    patient, link, h, sent = await _mailable_link(client, db, monkeypatch, "mail_revoked@t.com")
+    assert (await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/revoke", headers=h)).status_code < 300
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "praxis@example.org", "token": _token_of(link["url"])}, headers=h)
+    assert r.status_code == 409 and sent == []
+
+
+async def test_only_who_manages_the_link_can_mail_it(client: AsyncClient, db: AsyncSession, monkeypatch):
+    patient, link, _, sent = await _mailable_link(client, db, monkeypatch, "mail_mine@t.com")
+    await _user(db, "mail_other@t.com")
+    other = await _auth(client, "mail_other@t.com")
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "praxis@example.org", "token": _token_of(link["url"])}, headers=other)
+    assert r.status_code in (403, 404) and sent == []
+
+
+async def test_without_smtp_the_caller_is_told_to_copy(client: AsyncClient, db: AsyncSession, monkeypatch):
+    from app.services import email as mail
+
+    patient, link, h, sent = await _mailable_link(client, db, monkeypatch, "mail_nosmtp@t.com")
+
+    async def _none(_db):
+        return None
+
+    monkeypatch.setattr(mail, "_get_smtp_config", _none)
+    r = await client.post(f"/api/patients/{patient.id}/share-links/{link['id']}/email",
+                          json={"email": "praxis@example.org", "token": _token_of(link["url"])}, headers=h)
+    assert r.status_code == 503 and sent == []
+    assert (await db.execute(select(AuditLog).where(
+        AuditLog.entity_id == link["id"], AuditLog.action == "emailed"))).first() is None
