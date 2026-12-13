@@ -28,7 +28,7 @@ export default async function AdminOrganizationPage() {
 
   const org = await res.json();
 
-  let notifySettings = { event_reminder: true, caregiver_added: true, invitation: true, include_content: false, document_processed: false };
+  let notifySettings = { event_reminder: true, caregiver_added: true, invitation: true, include_content: false, document_processed: false, run_finished: true };
   try {
     const nRes = await backendFetch(`/api/admin/notification-settings`, {
       headers: { Authorization: `Bearer ${token}` },

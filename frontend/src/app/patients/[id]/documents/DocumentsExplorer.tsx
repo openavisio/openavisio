@@ -10,7 +10,7 @@ import {
   FileText, ClipboardCheck, Eye, Search, X, Download, Loader2,
   LayoutGrid, LayoutList, SlidersHorizontal, Table2, ChevronDown, ChevronRight,
   ArrowLeft, Folder, Link2, RefreshCw, Trash2,
-  ArrowUpDown, Building2, CalendarDays, CheckCheck, Layers,
+  ArrowDownWideNarrow, ArrowUpDown, ArrowUpNarrowWide, Building2, CalendarDays, CheckCheck, Layers,
 } from "lucide-react";
 import { getDocumentNovelty, getDocuments, retryDocument, type S } from "@/lib/api";
 import { refreshDocumentRun, useDocumentRun } from "@/lib/documentRun";
@@ -292,6 +292,8 @@ export function DocumentsExplorer({
   const [corr, setCorr] = useState("");
   const [range, setRange] = useState<RangeKey>("all");
   const [sortBy, setSortBy] = useState<SortKey>("doc");
+  // newest first unless the viewer turns the list around
+  const [oldestFirst, setOldestFirst] = useState(false);
   const [status, setStatus] = useState<StatusKey>("all");
   // sections the viewer opened or folded by hand; the rest follow the default
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
@@ -399,7 +401,7 @@ export function DocumentsExplorer({
   const monthFmt = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
   const sections: Section[] = [];
   const colorOf = correspondentColors(settled);
-  const sorted = [...filtered].sort((a, b) => docDate(b, sortBy).getTime() - docDate(a, sortBy).getTime());
+  const sorted = [...filtered].sort((a, b) => (docDate(b, sortBy).getTime() - docDate(a, sortBy).getTime()) * (oldestFirst ? -1 : 1));
   if (groupBy === "correspondent") {
     const byCorrespondent = new Map<string, Doc[]>();
     sorted.forEach((d) => byCorrespondent.set(correspondentOf(d), [...(byCorrespondent.get(correspondentOf(d)) ?? []), d]));
@@ -411,7 +413,7 @@ export function DocumentsExplorer({
   } else {
     // by letter date, an undated letter would sink into its upload month and be lost there
     const undated = sortBy === "doc" ? sorted.filter((d) => !d.issued_date) : [];
-    // years newest first, each with its months as timeline anchors
+    // years in the chosen direction, each with its months as timeline anchors
     sorted.filter((d) => !undated.includes(d)).forEach((d) => {
       const year = String(docDate(d, sortBy).getFullYear());
       const month = monthFmt.format(docDate(d, sortBy));
@@ -422,7 +424,7 @@ export function DocumentsExplorer({
       if (last?.label === month) last.docs.push(d);
       else section.groups.push({ label: month, docs: [d] });
     });
-    // what has no date comes last: nothing to place it by, and it must not bury the newest year
+    // what has no date comes last in either direction: nothing to place it by, and it must not bury the first year
     if (undated.length) sections.push({ key: "undated", label: t("noDate"), count: undated.length, groups: [{ label: null, docs: undated }] });
   }
 
@@ -494,6 +496,18 @@ export function DocumentsExplorer({
         <option value="doc">{t("sortByDocDate")}</option>
         <option value="added">{t("sortByAdded")}</option>
       </Choice>
+      <button
+        onClick={() => setOldestFirst((v) => !v)}
+        title={t(oldestFirst ? "orderOldest" : "orderNewest")}
+        aria-label={t("orderFlip")}
+        aria-pressed={oldestFirst}
+        // sits beside the sort choice as its direction, as tall as the selects
+        className={`min-h-0 min-w-0 rounded-lg border px-2 py-1.5 transition-colors ${
+          oldestFirst ? "border-primary bg-primary/10 text-primary" : "border-input bg-card text-muted-foreground hover:text-foreground"
+        }`}
+      >
+        {oldestFirst ? <ArrowUpNarrowWide className="size-4" /> : <ArrowDownWideNarrow className="size-4" />}
+      </button>
       <Choice wide icon={Layers} label={t("groupLabel")} value={groupBy} onChange={(v) => setGroupBy(v as typeof groupBy)}>
         <option value="month">{t("groupByMonth")}</option>
         <option value="correspondent">{t("groupByCorrespondent")}</option>

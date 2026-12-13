@@ -256,6 +256,7 @@ export type NotificationSettings = {
   invitation: boolean;
   include_content: boolean;
   document_processed: boolean;
+  run_finished: boolean;
 };
 export const getNotificationSettings = async () => api.get<NotificationSettings>("/api/admin/notification-settings");
 export const updateNotificationSettings = async (patch: Partial<NotificationSettings>) => api.put<NotificationSettings>("/api/admin/notification-settings", patch);

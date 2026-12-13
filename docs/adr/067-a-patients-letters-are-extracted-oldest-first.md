@@ -12,7 +12,7 @@ A family that onboards an existing Patient uploads a hundred letters at once, in
 
 **A queued extraction is a turn, not a Document.** `extraction_stage` is still queued once per classified Document, on the one GPU queue. When its turn comes it claims the classified Document of the same Patient with the earliest date (undated last, then upload order) and extracts that one. As many turns as classified Documents, so none is left over. A retry comes back for the Document the turn claimed.
 
-**Per Patient, not across them.** Another family's single new letter keeps its place in the queue; it does not wait behind a stranger's archive.
+**Per Patient, not across them.** Another family's single new letter keeps its place in the queue; it does not wait behind a stranger's archive. (ADR 069 lets a few letters go ahead of an archive, of any Patient.)
 
 **Still no Batch (ADR 008).** The order comes from the Documents' own state, nothing new is stored.
 

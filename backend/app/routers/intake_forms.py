@@ -29,8 +29,10 @@ _TYPES = {"application/pdf", "image/png", "image/jpeg"}
 
 
 def _enqueue(form: IntakeForm) -> None:
+    from app.workers.celery_app import EXPRESS
     from app.workers.pipeline import intake_form_stage
-    intake_form_stage.delay(str(form.id))
+    # one form, and somebody is waiting to fill it in (ADR 069)
+    intake_form_stage.apply_async((str(form.id),), priority=EXPRESS)
 
 
 async def _form(form_id: uuid.UUID, user: User, db: AsyncSession, level=AccessLevel.view) -> IntakeForm:

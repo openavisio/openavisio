@@ -766,6 +766,9 @@
   "DocumentsPage": {
     "selEvery": "Select all",
     "sortLabel": "Sort",
+    "orderFlip": "Reverse order",
+    "orderNewest": "Newest first",
+    "orderOldest": "Oldest first",
     "groupLabel": "Group",
     "folderAll": "All correspondents",
     "folderLatest": "latest {date}",
@@ -1441,6 +1444,8 @@
     "NotifyCaregiverAddedHint": "Notify a user by email when they are granted access to a patient.",
     "NotifyInvitation": "User invitations",
     "NotifyInvitationHint": "Send the registration link by email when an invitation is created.",
+    "NotifyRunFinished": "Batch ready",
+    "NotifyRunFinishedHint": "One email when a larger batch of uploaded documents (5 or more) has been processed.",
     "NotifyDocumentProcessed": "Document ready",
     "NotifyDocumentProcessedHint": "An email when an uploaded document has been processed.",
     "NotifyIncludeContent": "Details in emails",

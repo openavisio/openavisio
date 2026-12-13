@@ -105,3 +105,29 @@ async def test_without_q_returns_all(client: AsyncClient, db: AsyncSession):
     r = await client.get(f"/api/patients/{patient.id}/documents", headers=headers)
     assert r.status_code == 200
     assert len(r.json()) == 3
+
+
+async def test_the_plain_list_leaves_the_text_in_the_database(client: AsyncClient, db: AsyncSession):
+    from sqlalchemy import event
+
+    _, patient = await _setup(db)
+    h = await _auth(client)
+    seen: list[str] = []
+
+    def note(_conn, _cursor, statement, *_):
+        if "FROM document_references" in statement:
+            seen.append(statement)
+
+    conn = (await db.connection()).sync_connection
+    event.listen(conn, "before_cursor_execute", note)
+    try:
+        r = await client.get(f"/api/patients/{patient.id}/documents", headers=h)
+        assert r.status_code == 200 and len(r.json()) == 3
+        assert seen and not any("extracted_text" in s for s in seen)
+        seen.clear()
+        # the search is the one caller that reads it
+        r = await client.get(f"/api/patients/{patient.id}/documents", params={"q": "valproat"}, headers=h)
+        assert [d["file_name"] for d in r.json()] == ["labor.pdf"]
+        assert any("extracted_text" in s for s in seen)
+    finally:
+        event.remove(conn, "before_cursor_execute", note)

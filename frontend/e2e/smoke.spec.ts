@@ -164,6 +164,12 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   await page.getByRole("button", { name: /Alle Absender|All correspondents/ }).click();
   await expect(page.getByRole("columnheader")).toHaveCount(0);
   await grouping.selectOption("month");
+  // the order turns around and back
+  const flip = page.getByRole("button", { name: /^(Reihenfolge umkehren|Reverse order)$/ });
+  await flip.click();
+  await expect(flip).toHaveAttribute("aria-pressed", "true");
+  await flip.click();
+  await expect(flip).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: /^(Karten|Cards)$/ }).click();
   await page.goBack();
 

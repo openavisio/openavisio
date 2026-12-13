@@ -22,7 +22,7 @@ async def test_content_is_off_until_an_admin_turns_it_on(client: AsyncClient, db
     h = await _admin(client, db)
     r = await client.get("/api/admin/notification-settings", headers=h)
     assert r.json() == {"event_reminder": True, "caregiver_added": True, "invitation": True, "include_content": False,
-                         "document_processed": False}
+                         "document_processed": False, "run_finished": True}
 
     r = await client.put("/api/admin/notification-settings", headers=h, json={"include_content": True})
     assert r.json()["include_content"] is True and r.json()["event_reminder"] is True

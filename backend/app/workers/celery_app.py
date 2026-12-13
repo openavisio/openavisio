@@ -44,6 +44,15 @@ celery_app.conf.task_routes = {
     "app.workers.pipeline.intake_form_stage": {"queue": "gpu"},
 }
 
+# ADR 069: a few letters do not wait behind an archive. Redis has no priorities of its own:
+# kombu keeps one list per step ("gpu", "gpu<sep>5") and asks them in this order, so the
+# lower number goes first. What is queued without a priority is NORMAL, not the kombu default 0.
+EXPRESS, NORMAL = 0, 5
+celery_app.conf.broker_transport_options = {"priority_steps": [EXPRESS, NORMAL]}
+celery_app.conf.task_default_priority = NORMAL
+# a worker that holds four letters ahead would make an express one wait behind all four
+celery_app.conf.worker_prefetch_multiplier = 1
+
 # Celery Beat schedule
 celery_app.conf.beat_schedule = {
     "embedding-scheduler": {

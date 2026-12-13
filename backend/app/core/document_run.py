@@ -9,6 +9,23 @@ from datetime import datetime, timedelta
 
 TERMINAL = ("completed", "failed")
 _GAP = timedelta(minutes=30)
+# ADR 069: up to this many letters in the pipeline from one burst of uploads go ahead of an archive
+EXPRESS_MAX = 3
+
+
+def burst_in_progress(rows: list[tuple[datetime, str, str]], at: datetime) -> int:
+    """How many letters of the burst of uploads that ends at `at` are still in the pipeline.
+
+    Unlike a run, a burst does not swallow what came long before it: a letter uploaded an
+    hour into an archive's processing is a burst of one.
+    """
+    count, last = 0, at
+    for created, status, _ in sorted((r for r in rows if r[0] <= at), key=lambda r: r[0], reverse=True):
+        if last - created > _GAP:
+            break
+        last = created
+        count += status not in TERMINAL
+    return count
 
 
 def document_run(rows: list[tuple[datetime, str, str]], since: datetime | None = None) -> dict:

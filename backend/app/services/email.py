@@ -77,6 +77,7 @@ NOTIFY_DEFAULTS = {
     "invitation": True,
     "include_content": False,  # #251: no health data in mails unless an admin decides so
     "document_processed": False,  # nobody asked for a mail per upload
+    "run_finished": True,  # ADR 068: one mail when a larger run of uploads is through
 }
 
 
@@ -115,6 +116,11 @@ _T = {
         "doc_labels": ("Document", "Issued", "From"),
         "doc_button": "View document",
         "doc_unnamed": "Unnamed document",
+        "run_subject": "OpenAvisio: your documents are ready",
+        "run_line": "{n} documents have been processed.",
+        "run_line_patient": "{n} documents have been processed for {patient}.",
+        "run_failed": "Failed: {n}.",
+        "run_button": "View documents",
         "care_subject": "You have been added as a caregiver for {patient}",
         "care_title": "Caregiver access granted",
         "care_line": "You have been granted access to the patient record for {patient} in OpenAvisio.",
@@ -155,6 +161,11 @@ _T = {
         "doc_labels": ("Dokument", "Datum", "Von"),
         "doc_button": "Dokument ansehen",
         "doc_unnamed": "Dokument ohne Namen",
+        "run_subject": "OpenAvisio: Deine Dokumente sind fertig",
+        "run_line": "{n} Dokumente sind fertig verarbeitet.",
+        "run_line_patient": "Für {patient} sind {n} Dokumente fertig verarbeitet.",
+        "run_failed": "Fehlgeschlagen: {n}.",
+        "run_button": "Dokumente ansehen",
         "care_subject": "Du hast Zugriff auf die Akte von {patient}",
         "care_title": "Zugriff erteilt",
         "care_line": "Du hast in OpenAvisio Zugriff auf die Akte von {patient} bekommen.",
@@ -314,6 +325,93 @@ async def send_document_processed_notification(doc_id: str) -> None:
         await _send_all(smtp_cfg, [u.email for u in recipients], subject, html, text, f"Document notification (doc={doc_id})")
     except Exception as exc:
         logger.warning("send_document_processed_notification failed (doc=%s): %s", doc_id, exc)
+
+
+# ---------------------------------------------------------------------------
+# A run of uploads is through (ADR 068)
+# ---------------------------------------------------------------------------
+
+RUN_MAIL_MIN = 5  # fewer letters are through before anyone would wait for a mail
+_RUN_MAIL_TTL = 7 * 24 * 3600
+
+
+async def _claim_run_mail(patient_id: str, started_at, total: int) -> bool:
+    """True once per run and size: Redis remembers how many letters the last mail spoke of.
+
+    A retry leaves the run as large as it was and mails nothing; letters added to it
+    are mailed once there are RUN_MAIL_MIN more of them.
+    """
+    import redis.asyncio as aioredis
+    from app.core.config import settings
+
+    r = aioredis.from_url(settings.redis_url)
+    try:
+        key = f"runmail:{patient_id}:{started_at.isoformat()}"
+        if total - int(await r.get(key) or 0) < RUN_MAIL_MIN:
+            return False
+        # NX on the size: two letters that end at the same moment mail once
+        if not await r.set(f"{key}:{total}", 1, nx=True, ex=_RUN_MAIL_TTL):
+            return False
+        await r.set(key, total, ex=_RUN_MAIL_TTL)
+        return True
+    finally:
+        await r.aclose()
+
+
+async def send_run_finished_notification(patient_id: str) -> None:
+    """One mail to whoever uploaded, once nothing of a larger run is left in the pipeline."""
+    from sqlalchemy import select
+    from app.core.config import settings
+    from app.core.database import AsyncSessionLocal
+    from app.core.document_run import document_run
+    from app.models.document import DocumentReference
+
+    try:
+        async with AsyncSessionLocal() as db:
+            smtp_cfg = await _get_smtp_config(db)
+            if not smtp_cfg:
+                return
+            notify = await notify_settings(db)
+            if not notify["run_finished"]:
+                return
+            rows = (await db.execute(
+                select(DocumentReference.created_at, DocumentReference.processing_status, DocumentReference.verification_status)
+                .where(DocumentReference.patient_id == uuid.UUID(patient_id), DocumentReference.is_deleted.is_(False))
+            )).all()
+            run = document_run([tuple(r) for r in rows])
+            if run["in_progress"] or run["total"] < RUN_MAIL_MIN:
+                return
+            if not await _claim_run_mail(patient_id, run["started_at"], run["total"]):
+                return
+            lang, _ = await _org(db)
+            # the people who put the letters in are the ones waiting; they must still have access
+            uploaders = set((await db.execute(
+                select(DocumentReference.owner_id).where(
+                    DocumentReference.patient_id == uuid.UUID(patient_id),
+                    DocumentReference.is_deleted.is_(False),
+                    DocumentReference.created_at >= run["started_at"],
+                )
+            )).scalars().all())
+            with_access, patient = await _get_caregivers_for_patient(db, uuid.UUID(patient_id))
+            recipients = [u for u in with_access if u.id in uploaders]
+
+        if not recipients or not patient:
+            return
+
+        t = _T[lang]
+        url = f"{settings.app_url}/patients/{patient_id}/documents" if settings.app_url else None
+        # how many letters is not health data; whose they are is (#251)
+        line = (
+            t["run_line_patient"].format(n=run["total"], patient=f"{patient.given_name} {patient.family_name}")
+            if notify["include_content"] else t["run_line"].format(n=run["total"])
+        )
+        lines = [line, *([t["run_failed"].format(n=run["failed"])] if run["failed"] else [])]
+        text = "\n".join([*lines, *(["", url] if url else []), "", t["footer"]])
+        html = _page(lang, "".join(f"  <p>{escape(x)}</p>\n" for x in lines) + f"  {_button(url, t['run_button'])}")
+        await _send_all(smtp_cfg, [u.email for u in recipients], t["run_subject"], html, text,
+                        f"Run notification (patient={patient_id})")
+    except Exception as exc:
+        logger.warning("send_run_finished_notification failed (patient=%s): %s", patient_id, exc)
 
 
 # ---------------------------------------------------------------------------

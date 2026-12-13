@@ -23,7 +23,7 @@ export default async function FamilyPage() {
   const [users, invitations, notify] = await Promise.all([
     getAdminUsers().catch(() => []),
     getAdminInvitations().catch(() => []),
-    getNotificationSettings().catch(() => ({ event_reminder: true, caregiver_added: true, invitation: true, include_content: false, document_processed: false })),
+    getNotificationSettings().catch(() => ({ event_reminder: true, caregiver_added: true, invitation: true, include_content: false, document_processed: false, run_finished: true })),
   ]);
   const members = users.filter((u) => u.is_active);
   const open = invitations.filter((i) => !i.is_used && new Date(i.expires_at) > new Date());

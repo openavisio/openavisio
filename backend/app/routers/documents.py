@@ -117,6 +117,10 @@ async def list_documents(
         q = q.where(DocumentReference.type == doc_type)
     if doc_status:
         q = q.where(DocumentReference.processing_status == doc_status)
+    if not search:
+        # only a search reads the text; a real record carries megabytes of it, and six pages ask for this list
+        from sqlalchemy.orm import defer
+        q = q.options(defer(DocumentReference.extracted_text, raiseload=True))
     result = await db.execute(q.order_by(DocumentReference.created_at.desc()))
     docs = result.scalars().all()
 
@@ -279,8 +283,8 @@ async def upload_document(
 
     # Enqueue pipeline
     try:
-        from app.workers.pipeline import ocr_stage
-        ocr_stage.delay(str(doc.id))
+        from app.workers.pipeline import ocr_stage, upload_priority
+        ocr_stage.apply_async((str(doc.id),), priority=await upload_priority(db, doc))
     except Exception as e:
         import logging
         logging.getLogger(__name__).error("Failed to enqueue OCR task for doc %s: %s", doc.id, e)
@@ -873,8 +877,8 @@ async def retry_document(doc_id: uuid.UUID, user: User = Depends(get_current_use
     doc.processing_error = None
     await db.commit()
     try:
-        from app.workers.pipeline import ocr_stage
-        task = ocr_stage.delay(str(doc.id))
+        from app.workers.pipeline import ocr_stage, upload_priority
+        task = ocr_stage.apply_async((str(doc.id),), priority=await upload_priority(db, doc))
         return {"job_id": task.id, "stage": "ocr"}
     except Exception:
         return {"job_id": None, "stage": "ocr"}

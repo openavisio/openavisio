@@ -766,6 +766,9 @@
   "DocumentsPage": {
     "selEvery": "Alle auswählen",
     "sortLabel": "Sortieren",
+    "orderFlip": "Reihenfolge umkehren",
+    "orderNewest": "Neueste zuerst",
+    "orderOldest": "Älteste zuerst",
     "groupLabel": "Gruppieren",
     "folderAll": "Alle Absender",
     "folderLatest": "zuletzt {date}",
@@ -1441,6 +1444,8 @@
     "NotifyCaregiverAddedHint": "Nutzer per E-Mail benachrichtigen, wenn sie Zugriff auf einen Betreuten bekommen.",
     "NotifyInvitation": "Einladungen",
     "NotifyInvitationHint": "Den Registrierungslink per E-Mail versenden, sobald eine Einladung erstellt wird.",
+    "NotifyRunFinished": "Stapel fertig",
+    "NotifyRunFinishedHint": "Eine E-Mail, wenn ein größerer Stapel hochgeladener Dokumente (ab 5) fertig verarbeitet ist.",
     "NotifyDocumentProcessed": "Dokument fertig",
     "NotifyDocumentProcessedHint": "Eine E-Mail, wenn ein hochgeladenes Dokument fertig verarbeitet ist.",
     "NotifyIncludeContent": "Details in E-Mails",

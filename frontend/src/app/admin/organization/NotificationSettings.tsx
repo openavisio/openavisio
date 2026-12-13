@@ -11,6 +11,7 @@ const LABELS: { key: keyof Settings; label: string; description: string }[] = [
   { key: "event_reminder", label: "NotifyEventReminder", description: "NotifyEventReminderHint" },
   { key: "caregiver_added", label: "NotifyCaregiverAdded", description: "NotifyCaregiverAddedHint" },
   { key: "invitation", label: "NotifyInvitation", description: "NotifyInvitationHint" },
+  { key: "run_finished", label: "NotifyRunFinished", description: "NotifyRunFinishedHint" },
   { key: "document_processed", label: "NotifyDocumentProcessed", description: "NotifyDocumentProcessedHint" },
   { key: "include_content", label: "NotifyIncludeContent", description: "NotifyIncludeContentHint" },
 ];

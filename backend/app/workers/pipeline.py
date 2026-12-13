@@ -9,7 +9,7 @@ from datetime import date
 import httpx
 from celery.exceptions import Retry
 
-from app.workers.celery_app import celery_app, run_async
+from app.workers.celery_app import EXPRESS, NORMAL, celery_app, run_async
 
 logger = logging.getLogger(__name__)
 
@@ -78,14 +78,43 @@ async def _update_doc(doc_id: str, **kwargs):
             for k, v in kwargs.items():
                 setattr(doc, k, v)
             await db.commit()
+            patient_id = str(doc.patient_id)
+    # every way a letter leaves the pipeline passes here, so this is where a run can end (ADR 068)
+    if doc and kwargs.get("processing_status") in ("completed", "failed"):
+        try:
+            run_finished_check.apply_async((patient_id,), countdown=RUN_CHECK_DELAY)
+        except Exception as e:  # the mail is a courtesy, the letter's status is not
+            logger.warning("Could not schedule the run check for patient %s: %s", patient_id, e)
 
 
-async def claim_next_for_extraction(db, doc_id: str) -> str | None:
+async def upload_priority(db, doc) -> int:
+    """ADR 069: EXPRESS for a few letters, NORMAL for an archive; decided once, when the letter is queued."""
+    from sqlalchemy import select
+    from app.core.document_run import EXPRESS_MAX, burst_in_progress
+    from app.models.document import DocumentReference
+
+    rows = (await db.execute(
+        select(DocumentReference.created_at, DocumentReference.processing_status, DocumentReference.verification_status)
+        .where(DocumentReference.patient_id == doc.patient_id, DocumentReference.is_deleted.is_(False))
+    )).all()
+    return EXPRESS if burst_in_progress([tuple(r) for r in rows], doc.created_at) <= EXPRESS_MAX else NORMAL
+
+
+def _same_priority(task) -> dict:
+    """A letter keeps the place in line it got at upload through every stage (ADR 069)."""
+    priority = (task.request.delivery_info or {}).get("priority")
+    return {} if priority is None else {"priority": priority}
+
+
+async def claim_next_for_extraction(db, doc_id: str, own_first: bool = False) -> str | None:
     """ADR 067: a Patient's letters are extracted oldest first, whatever order they were uploaded in.
 
     The queued task is only a turn at the GPU. Whose turn it is gets decided here, when the
     turn comes: the classified Document of the same Patient with the earliest date, undated
     ones last. As many turns are queued as Documents were classified, so nobody is left over.
+
+    ADR 069: an express turn takes its own letter if it is still waiting; otherwise the few
+    letters that went ahead in the queue would be spent on the archive's oldest.
     """
     from sqlalchemy import select
     from app.models.document import DocumentReference
@@ -100,7 +129,10 @@ async def claim_next_for_extraction(db, doc_id: str) -> str | None:
             DocumentReference.processing_status == "classified",
             DocumentReference.is_deleted.is_(False),
         )
-        .order_by(DocumentReference.issued_date.asc().nulls_last(), DocumentReference.created_at.asc())
+        .order_by(
+            *([(DocumentReference.id == turn.id).desc()] if own_first else []),
+            DocumentReference.issued_date.asc().nulls_last(), DocumentReference.created_at.asc(),
+        )
         .limit(1)
         .with_for_update(skip_locked=True)
     )).scalar_one_or_none()
@@ -216,7 +248,7 @@ def ocr_stage(self, doc_id: str):
                     text = result.get("text", "")
                     confidence = result.get("confidence", 0.0)
                     await _update_doc(doc_id, extracted_text=encrypt_str(text, kek), ocr_confidence=confidence, processing_status="ocr_done", pipeline_stage="ocr")
-                    classification_stage.delay(doc_id)
+                    classification_stage.apply_async((doc_id,), **_same_priority(self))
                 else:
                     await _update_doc(doc_id, processing_status="failed", processing_error=f"OCR failed: {resp.status_code}")
         except Retry:
@@ -260,7 +292,7 @@ def classification_stage(self, doc_id: str):
                     if issued_date:
                         update_kwargs["issued_date"] = issued_date
                     await _update_doc(doc_id, **update_kwargs)
-                    extraction_stage.delay(doc_id)
+                    extraction_stage.apply_async((doc_id,), **_same_priority(self))
                 else:
                     await _update_doc(doc_id, processing_status="failed", processing_error=f"Classification failed: {resp.status_code}")
         except Retry:
@@ -281,7 +313,8 @@ def extraction_stage(self, doc_id: str, exact: bool = False):
         async def _claim():
             from app.core.database import AsyncSessionLocal
             async with AsyncSessionLocal() as db:
-                return await claim_next_for_extraction(db, doc_id)
+                express = (self.request.delivery_info or {}).get("priority") == EXPRESS
+                return await claim_next_for_extraction(db, doc_id, own_first=express)
 
         doc_id = run_async(_claim())
         if doc_id is None:
@@ -349,7 +382,7 @@ def extraction_stage(self, doc_id: str, exact: bool = False):
                     if provider:
                         update_kwargs["detected_provider"] = provider[:255]
                     await _update_doc(doc_id, **update_kwargs)
-                    embedding_stage.delay(doc_id)
+                    embedding_stage.apply_async((doc_id,), **_same_priority(self))
                 else:
                     await _update_doc(doc_id, processing_status="failed", processing_error=f"Extraction failed: {resp.status_code}")
         except Retry:
@@ -427,6 +460,17 @@ def embedding_stage(self, doc_id: str, quiet: bool = False):
             raise
 
     run_async(_run_embed())
+
+
+# A failed stage is retried after 30 s, so "failed" is final only once that has passed
+RUN_CHECK_DELAY = 90
+
+
+@celery_app.task
+def run_finished_check(patient_id: str):
+    """ADR 068: looks a moment after a letter left the pipeline whether the run is through."""
+    from app.services.email import send_run_finished_notification
+    run_async(send_run_finished_notification(patient_id))
 
 
 @celery_app.task
