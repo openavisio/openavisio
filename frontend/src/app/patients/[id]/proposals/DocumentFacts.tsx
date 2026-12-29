@@ -39,7 +39,7 @@ export function DocumentFacts({ patientId, docs, birthDate }: { patientId: strin
   const kindOf = (d: FactsDoc) => d.type
     || (d.document_classification && d.document_classification !== "other" && tc.has(`class_${d.document_classification}`)
       ? tc(`class_${d.document_classification}`) : "");
-  const kinds = [...new Set(docs.map(kindOf).filter(Boolean))].sort();
+  const kinds = [...new Set(docs.map(kindOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const rows = docs
     .filter((d) => d.verification_status === "extracted" || !d.issued_date)
     .map((d) => ({ d, flags: flagsOf(d, birthDate, today) }))

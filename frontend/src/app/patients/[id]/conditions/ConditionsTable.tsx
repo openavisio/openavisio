@@ -86,11 +86,13 @@ export function ConditionsTable({ conditions, patientId }: { conditions: S<"Cond
                     {tSafe(t, "status", c.clinical_status)}
                   </span>
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                {/* the card holds a button of its own, so it cannot be one; for the keyboard this
+                    line is, and its click bubbles up to the card */}
+                <button type="button" aria-expanded={open} className="mt-1 block w-full text-left text-xs text-muted-foreground">
                   {c.onset_date_time && <>{formatDate(c.onset_date_time)} · </>}
                   {c.severity && <span className="capitalize">{tSafe(t, "severity", c.severity)} · </span>}
                   {c.sources?.length ? t("documents", { count: c.sources.length }) : t("manual")}
-                </div>
+                </button>
               </div>
               {/* full-width rows with a real touch height — a text link in xs font
                   is a target nobody hits on the first try */}

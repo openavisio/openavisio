@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -21,6 +22,7 @@ from app.routers import (
     development,
     diary,
     documents,
+    problem_reports,
     proposals,
     einstufungen,
     feststellungen,
@@ -47,12 +49,18 @@ from app.routers import (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     setup_log_handler(settings.redis_url, source="api")
+    if settings.public_without_https:
+        logging.getLogger(__name__).warning(
+            "APP_URL is %s: passwords and health data travel UNENCRYPTED. "
+            "Set up HTTPS, see docs/self-hosting.md.", settings.app_url)
     subscriber_task = asyncio.create_task(start_log_subscriber(settings.redis_url))
     flush_task = asyncio.create_task(start_db_flush_task(engine))
-    yield
-    subscriber_task.cancel()
-    flush_task.cancel()
-    await asyncio.gather(subscriber_task, flush_task, return_exceptions=True)
+    try:
+        yield
+    finally:
+        subscriber_task.cancel()
+        flush_task.cancel()
+        await asyncio.gather(subscriber_task, flush_task, return_exceptions=True)
 
 
 from app.core.error_tracking import init_error_tracking  # noqa: E402
@@ -112,6 +120,7 @@ app.include_router(dashboard.router, prefix="/api", tags=["dashboard"])
 app.include_router(export.router, prefix="/api", tags=["export"])
 app.include_router(sharing.router, prefix="/api", tags=["sharing"])
 app.include_router(share_links.router, prefix="/api", tags=["share-links"])
+app.include_router(problem_reports.router, prefix="/api", tags=["problem-reports"])
 if settings.is_dev:
     app.include_router(dev.router, prefix="/api/dev", tags=["dev"])
 

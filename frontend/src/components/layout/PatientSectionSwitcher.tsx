@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown, ChevronRight, LayoutGrid, Printer, Settings, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { PATIENT_SECTIONS, PATIENT_SECTION_GROUPS } from "@/lib/patientSections";
+import { PATIENT_SECTIONS, PATIENT_SECTION_GROUPS, UNGROUPED_PATIENT_SECTIONS } from "@/lib/patientSections";
 
 // Mobile-only section switcher: the current section name is the nav. Tapping it
 // opens a dropdown (anchored right below it) of all the patient's sections, so
@@ -34,7 +34,8 @@ export function PatientSectionSwitcher() {
     { segment: "manage", href: `/patients/${patientId}/manage`, label: tp("Manage"), Icon: Settings, tint: "bg-muted text-muted-foreground" },
   ];
   const current = items.find((i) => i.segment === segment) ?? items[0];
-  const grouped = new Set(PATIENT_SECTION_GROUPS.flatMap((g) => g.segments));
+  const fixed = ["handout", "manage"];
+  const ungrouped = UNGROUPED_PATIENT_SECTIONS.map((u) => u.segment);
   const currentGroup = PATIENT_SECTION_GROUPS.find((g) => segment && g.segments.includes(segment))?.key ?? null;
   const openGroup = fold === undefined ? currentGroup : fold;
 
@@ -78,7 +79,7 @@ export function PatientSectionSwitcher() {
             className="absolute inset-x-0 top-full z-50 mt-2 max-h-[70vh] overflow-y-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg"
             onClick={() => setOpen(false)}
           >
-            {items.filter((i) => i.segment === null).map((i) => link(i))}
+            {items.filter((i) => i.segment === null || ungrouped.includes(i.segment)).map((i) => link(i))}
             {PATIENT_SECTION_GROUPS.map((g) => {
               const shown = openGroup === g.key;
               return (
@@ -96,11 +97,11 @@ export function PatientSectionSwitcher() {
                     <span className="flex-1 truncate">{tn(g.key)}</span>
                     <ChevronRight className={`size-4 shrink-0 text-muted-foreground transition-transform ${shown ? "rotate-90" : ""}`} />
                   </button>
-                  {shown && items.filter((i) => i.segment && g.segments.includes(i.segment)).map((i) => link(i, true))}
+                  {shown && g.segments.map((seg) => link(items.find((i) => i.segment === seg)!, true))}
                 </div>
               );
             })}
-            {items.filter((i) => i.segment !== null && !grouped.has(i.segment)).map((i) => link(i))}
+            {items.filter((i) => i.segment !== null && fixed.includes(i.segment)).map((i) => link(i))}
           </div>
         </>
       )}

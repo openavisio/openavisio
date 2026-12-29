@@ -146,7 +146,7 @@ export function LogsClient() {
       } catch {}
     };
 
-    fetchTasks();
+    void fetchTasks();
     const interval = setInterval(fetchTasks, 5000);
     return () => clearInterval(interval);
   }, [tab]);
@@ -162,7 +162,7 @@ export function LogsClient() {
       } catch {}
     };
 
-    fetchRuns();
+    void fetchRuns();
     const interval = setInterval(fetchRuns, 5000);
     return () => clearInterval(interval);
   }, [tab]);

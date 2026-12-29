@@ -220,6 +220,7 @@ export function UploadPanel({ patientId, demoMode = false, compact = false }: { 
       <div className="space-y-3 mb-6">
         <button
           type="button"
+          data-demo-action="sample-click"
           onClick={startSampleUpload}
           className="flex py-3 md:h-28 w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-border px-4 cursor-pointer transition-colors select-none text-center hover:border-primary/50 hover:bg-muted/30"
         >
@@ -247,7 +248,8 @@ export function UploadPanel({ patientId, demoMode = false, compact = false }: { 
   return (
     <div className="space-y-3 mb-6">
       <div className="flex gap-2">
-        <div
+        <button
+          type="button"
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}
@@ -263,15 +265,15 @@ export function UploadPanel({ patientId, demoMode = false, compact = false }: { 
           <span className="text-sm font-medium md:hidden">{t("uploadTitle")}</span>
           <span className="text-sm font-medium max-md:hidden">{t("dropHint")}</span>
           <span className="text-xs text-muted-foreground max-md:hidden">{t("fileTypes")}</span>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            accept={ACCEPTED}
-            className="hidden"
-            onChange={(e) => e.target.files && addFiles(e.target.files)}
-          />
-        </div>
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED}
+          className="hidden"
+          onChange={(e) => e.target.files && addFiles(e.target.files)}
+        />
         <button
           type="button"
           onClick={() => cameraRef.current?.click()}

@@ -5,12 +5,13 @@ import { UserPlus, Copy, Check, X } from "lucide-react";
 import { createInvitation } from "@/lib/api";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 
 export function InviteUserButton() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
@@ -30,13 +31,6 @@ export function InviteUserButton() {
       } catch {
         setError(t("Failed"));
       }
-    });
-  }
-
-  function copy() {
-    navigator.clipboard.writeText(inviteUrl).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     });
   }
 
@@ -92,7 +86,7 @@ export function InviteUserButton() {
           <p className="text-xs text-muted-foreground">{t("Created")}</p>
           <div className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2">
             <code className="flex-1 truncate text-xs">{inviteUrl}</code>
-            <button onClick={copy} aria-label={copied ? t("Copied") : t("CopyLink")} className="shrink-0 text-muted-foreground hover:text-foreground">
+            <button onClick={() => copy(inviteUrl)} aria-label={copied ? t("Copied") : t("CopyLink")} className="shrink-0 text-muted-foreground hover:text-foreground">
               {copied ? <Check className="size-3.5 text-green-600" /> : <Copy className="size-3.5" />}
             </button>
           </div>

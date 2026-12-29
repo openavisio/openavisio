@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 import { TYPES } from "../incidents/IncidentsView";
 import Link from "next/link";
 import { AlertTriangle, Check, Copy, Download, Link2, ShieldAlert } from "lucide-react";
@@ -40,7 +41,7 @@ export function HandoutPreview({ patientId, handout, children }: { patientId: st
   const [expiry, setExpiry] = useState(30);
   const [sharedUrl, setSharedUrl] = useState<string | null>(null);
   const [sharedId, setSharedId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const [pending, startTransition] = useTransition();
   const sections = handout.sections.filter((s) => s.entries.length);
 
@@ -124,7 +125,7 @@ export function HandoutPreview({ patientId, handout, children }: { patientId: st
             <div className="flex items-center gap-2">
               <input readOnly value={sharedUrl} onFocus={(e) => e.currentTarget.select()}
                 className="flex-1 rounded-lg border bg-muted px-3 py-2 font-mono text-sm" />
-              <button onClick={async () => { await navigator.clipboard.writeText(sharedUrl); setCopied(true); }}
+              <button onClick={() => copy(sharedUrl)}
                 className="flex items-center gap-1.5 rounded-lg border px-3 py-2 font-medium hover:bg-muted">
                 {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
                 {copied ? t("Copied") : t("Copy")}

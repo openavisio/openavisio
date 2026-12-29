@@ -1,4 +1,5 @@
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ReportProblemLink } from "@/components/ReportProblem";
 import { getDocumentDetail, getPatient, getCorrespondents, getObservations } from "@/lib/api";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -21,6 +22,12 @@ type ObsRow = { name: string; value: string; unit: string; reference: string; fl
 export default async function DocumentDetailPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
   const t = await getTranslations("DocDetail");
+  // the extraction stores severity and status as codes ("severe", "active"); a word the
+  // clinician wrote that is no code is shown as written
+  const tcond = await getTranslations("Conditions");
+  const cond = (kind: "severity" | "status", raw?: string | null) =>
+    raw && (tcond.has(`${kind}_${raw.toLowerCase()}`) ? tcond(`${kind}_${raw.toLowerCase()}`) : raw);
+  const tv = await getTranslations("Verify");
   const td = await getTranslations("DocumentsPage");
   const [patient, doc, correspondents, allObs] = await Promise.all([
     getPatient(id).catch(() => null),
@@ -126,6 +133,10 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
 
         {/* Extracted data + metadata */}
         <div className="space-y-6 min-w-0">
+          <p className="text-sm text-muted-foreground">
+            {tv("ReadWrong")}{" "}
+            <ReportProblemLink documentId={docId} className="font-medium text-primary hover:underline" />
+          </p>
           {doc.verification_status === "extracted" && (
             <Link
               href={`/patients/${id}/documents/${docId}/verify`}
@@ -194,7 +205,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
                   <li key={i} className="flex items-baseline justify-between gap-3">
                     <span className="font-medium">{d.name}</span>
                     <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {[d.severity, d.status, d.onset_date].filter(Boolean).join(" · ")}
+                      {[cond("severity", d.severity), cond("status", d.status), d.onset_date].filter(Boolean).join(" · ")}
                     </span>
                   </li>
                 ))}

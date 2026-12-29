@@ -1,11 +1,12 @@
 import { headers } from "next/headers";
 
-// The backend's per-IP limits key on X-Forwarded-For. A call from this server carries
-// none, so without passing the visitor's on, every visitor shares one budget.
-export async function forwardedFor(): Promise<Record<string, string>> {
+// The backend's per-IP limits key on X-Real-IP, which Caddy sets. A call from this server
+// carries none, so without passing the visitor's on, every visitor shares one budget.
+// Never X-Forwarded-For: the visitor can write into that one.
+export async function visitorIp(): Promise<Record<string, string>> {
   try {
-    const xff = (await headers()).get("x-forwarded-for");
-    return xff ? { "X-Forwarded-For": xff } : {};
+    const ip = (await headers()).get("x-real-ip");
+    return ip ? { "X-Real-IP": ip } : {};
   } catch {
     return {};  // outside a request
   }

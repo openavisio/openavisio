@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { UserPlus, Trash2, Copy, Check } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 import type { S } from "@/lib/api";
 import { inviteMemberAction, removeMemberAction, updateMemberRoleAction } from "./actions";
 
@@ -61,7 +62,7 @@ function InviteForm({ groupId }: { groupId: string }) {
   const [role, setRole] = useState("viewer");
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const [inviteUrl, setInviteUrl] = useState("");
 
   function submit(e: React.FormEvent) {
@@ -78,12 +79,6 @@ function InviteForm({ groupId }: { groupId: string }) {
         setEmail("");
       }
     });
-  }
-
-  function copy() {
-    navigator.clipboard.writeText(inviteUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -124,7 +119,7 @@ function InviteForm({ groupId }: { groupId: string }) {
       {inviteUrl && (
         <div className="flex items-center gap-2 rounded-lg border bg-muted/50 px-3 py-2">
           <span className="text-xs text-muted-foreground truncate flex-1">{inviteUrl}</span>
-          <button onClick={copy} className="flex items-center gap-1 text-xs font-medium shrink-0">
+          <button onClick={() => copy(inviteUrl)} className="flex items-center gap-1 text-xs font-medium shrink-0">
             {copied ? <Check className="size-3.5 text-green-600" /> : <Copy className="size-3.5" />}
             {copied ? t("Copied") : t("Copy")}
           </button>

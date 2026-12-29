@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Heart } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { ReportProblemLink } from "@/components/ReportProblem";
 
 // Every page needs a route to the Impressum (§5 DDG) and the privacy policy —
 // a link buried in the login screen does not count. This is also the honest place
@@ -11,6 +12,9 @@ export function AppFooter({ orgName }: { orgName?: string }) {
     <footer className="mt-auto shrink-0 border-t px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-xs text-muted-foreground lg:pb-4">
       <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-2 sm:flex-row">
         <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          {/* on every page: whoever sits in front of a wrong result should not have to search (ADR 053) */}
+          <ReportProblemLink className="font-medium text-foreground/80 hover:text-foreground hover:underline" />
+          <span aria-hidden>·</span>
           <Link href="/imprint" className="hover:text-foreground hover:underline">Impressum</Link>
           <span aria-hidden>·</span>
           <Link href="/privacy" className="hover:text-foreground hover:underline">Datenschutz</Link>

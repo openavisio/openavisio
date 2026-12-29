@@ -58,11 +58,11 @@ export function AddLabResultPanel({
         await createObservation(patientId, {
           category: "lab",
           code_display: testName.trim(),
-          value_quantity: valueType === "numeric" && valueNum ? parseFloat(valueNum) : null,
+          value_quantity: valueType === "numeric" && valueNum ? Number.parseFloat(valueNum) : null,
           value_unit: valueType === "numeric" && unit ? unit.trim() : null,
           value_string: valueType === "text" ? valueText.trim() : null,
-          ref_low: valueType === "numeric" && refLow ? parseFloat(refLow) : null,
-          ref_high: valueType === "numeric" && refHigh ? parseFloat(refHigh) : null,
+          ref_low: valueType === "numeric" && refLow ? Number.parseFloat(refLow) : null,
+          ref_high: valueType === "numeric" && refHigh ? Number.parseFloat(refHigh) : null,
           effective_date_time: date,
         });
         reset();

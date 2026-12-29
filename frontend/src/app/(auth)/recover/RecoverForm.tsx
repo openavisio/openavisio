@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 
@@ -49,7 +49,7 @@ export function RecoverForm() {
       <div className="w-full max-w-md">
         <div className="bg-card rounded-xl shadow-lg p-8 space-y-6">
           <div className="text-center">
-            <Image src="/logo.png" alt="OpenAvisio" width={80} height={80} className="mx-auto mb-3" />
+            <BrandWordmark />
             <p className="text-muted-foreground">{t("RecoverTitle")}</p>
           </div>
 

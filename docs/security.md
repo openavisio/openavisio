@@ -13,15 +13,27 @@ OpenAvisio stores special-category health data (GDPR Article 9). The core threat
 **Not protected against:** An attacker who also has the `DOCUMENT_ENCRYPTION_KEY` and `app_secret` — full key compromise requires credential rotation (see [Key rotation](#key-rotation)) and a breach notification (see [Breach response](#breach-response)).
 
 What is encrypted at rest:
-- **Document files** (PDFs, images, scans) and patient photos: AES-GCM with a random per-document key (DEK) wrapped under the KEK. See [ADR 018](adr/018-document-envelope-encryption.md).
-- **Free text** under the per-patient key: extracted document text and extraction results, the chunks the AI Health Assistant searches, chat messages, Health Log entries. See [ADR 031](adr/031-per-patient-kek-crypto-shredding.md).
+- **Document files** (PDFs, images, scans) and patient photos: AES-GCM with a random per-document key (DEK) wrapped under the KEK. See ADR 018.
+- **Free text** under the per-patient key: extracted document text and extraction results, the chunks the AI Health Assistant searches, chat messages, Health Log entries. See ADR 031.
 
 What is NOT encrypted at rest (stored in plaintext in the database):
-- The structured clinical tables (Diagnoses, Medications, Measurements, Lab Results, Incidents, Events, Expenses, Einstufungen), because they must stay filterable and sortable ([ADR 022](adr/022-encryption-at-rest-strategy.md)), and audit log entries. The database itself must be protected at the infrastructure level (firewall, no public exposure).
+- The structured clinical tables (Diagnoses, Medications, Measurements, Lab Results, Incidents, Events, Expenses, Einstufungen), because they must stay filterable and sortable (ADR 022), and audit log entries. The database itself must be protected at the infrastructure level (firewall, no public exposure).
 
 ### No side doors to the database
 
 **Never connect anything but OpenAvisio itself to a production database**: no BI or analytics tool (Metabase, Superset, Grafana), no web admin (pgAdmin, Adminer), no reporting replica. Anything with a read connection sees the plaintext tables above, and such tools are the easiest thing on a host to leave reachable. In September 2026 a German DiGA provider lost questionnaire answers and diary entries exactly this way: an open-source BI tool attached to its database was reachable from the internet, and an unpatched vulnerability let attackers create their own accounts in it. For a one-off query, use `psql` inside the postgres container over SSH and close it afterwards.
+
+### HTTPS, headers and the visitor's address
+
+**HTTPS:** either a proxy in front of Caddy or Caddy itself terminates TLS, see [Self-hosting](self-hosting.md). The backend warns in its log when `APP_URL` is a public `http://` address.
+
+**Headers:** Caddy sets `X-Frame-Options`, `Content-Security-Policy: frame-ancestors 'self'`, `X-Content-Type-Options` and `Referrer-Policy` on every response that does not bring its own. HSTS belongs to whoever terminates TLS: hosted Deployments send it, behind your own proxy turn it on there.
+
+**The visitor's address** is what the per-IP limits on sign-in count, and what the access log of the share links records. Caddy works it out and hands it on as `X-Real-IP`, replacing any the visitor sent; the backend reads nothing else. Behind a proxy, Caddy takes it from `X-Forwarded-For`, read from the right, skipping addresses it trusts:
+
+- By default it trusts every private address. A visitor on your own network then counts as the proxy, so all of them share one budget.
+- `TRUSTED_PROXIES=<your proxy's address>` in `.env` is tighter, and tells visitors on your network apart too.
+- With nothing in front, set `TRUSTED_PROXIES=127.0.0.1/32`.
 
 ---
 
@@ -117,7 +129,7 @@ Where any role points at a provider's endpoint, OpenAvisio does not check where 
 
 ### Passkeys (recommended)
 
-Users can register passkeys from their profile settings after signing in with a password. Passkeys are phishing-resistant and faster for day-to-day use. See [ADR 014](adr/014-passkey-authentication.md).
+Users can register passkeys from their profile settings after signing in with a password. Passkeys are phishing-resistant and faster for day-to-day use. See ADR 014.
 
 ### Passwords
 
@@ -140,13 +152,13 @@ Log retention: entries older than **30 days** are pruned automatically by the lo
 
 Sensitive fields excluded from audit log diffs: `hashed_password`, `failed_login_attempts`, `locked_until`.
 
-On Patient Erasure, all prior audit log entries for that patient's data are hard-deleted and replaced with a single tombstone entry (no PII). See [ADR 017](adr/017-patient-erasure-cascade-hard-delete.md).
+On Patient Erasure, all prior audit log entries for that patient's data are hard-deleted and replaced with a single tombstone entry (no PII). See ADR 017.
 
 ---
 
 ## External document share links
 
-Caregivers can generate a time-limited, read-only, anonymous link for an external specialist to view a chosen set of a Patient's Documents (see [ADR 021](adr/021-external-document-share-links.md)). This is the app's highest-sensitivity surface — an anonymous URL to an identified Patient's health data — and is hardened accordingly:
+Caregivers can generate a time-limited, read-only, anonymous link for an external specialist to view a chosen set of a Patient's Documents (see ADR 021). This is the app's highest-sensitivity surface — an anonymous URL to an identified Patient's health data — and is hardened accordingly:
 
 - **Token:** 256-bit (`secrets.token_urlsafe(32)`). Only its SHA-256 hash is stored in `document_share_links.token_hash`; the plaintext token exists solely in the URL and is shown **once** at creation. A database leak yields no usable links.
 - **Access endpoints are public** (`/api/public/document-shares/{token}` and `.../documents/{id}/file`) — unauthenticated, token-only. Unknown/malformed token → `404`; expired or revoked → `410`. Lookups are by hash with a constant response, so the endpoint never reveals which links exist.

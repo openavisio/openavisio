@@ -11,7 +11,7 @@ from typing import Optional
 
 
 from backend import defuse, get_backend, get_model, get_num_ctx
-from lab_table import parse_lab_tables
+from lab_table import count_unread_results, parse_lab_tables
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +150,14 @@ def extract_entities_from_text(
         entities = {}
     if lab_obs:
         entities["observations"] = lab_obs
+    if lab_obs or document_type in _VALUES_ONLY_TYPES:
+        # Lines that look like a result and were not taken over. The values are
+        # not left to the model (ADR 028), so what the reader cannot read is
+        # missing; the Verify page says so instead of showing a short list that
+        # looks complete.
+        unread = count_unread_results(text)
+        if unread:
+            entities["lab_unread"] = unread
     if document_type in _VALUES_ONLY_TYPES:
         # The instruction above is a request; this is the guarantee. Every
         # fabricated diagnosis found on 2026-07-27 came off a laboratory report,

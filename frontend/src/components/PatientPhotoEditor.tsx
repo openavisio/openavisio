@@ -27,24 +27,23 @@ export function PatientPhotoEditor({
   const [busy, setBusy] = useState(false);
   const photoUrl = hasPhoto ? `/api/patients/${patientId}/photo` : null;
 
-  async function upload(file: File) {
+  // a dropped connection rejects instead of answering: the spinner must stop then too
+  async function send(init: RequestInit) {
     setBusy(true);
+    const ok = await fetch(`/api/patients/${patientId}/photo`, init).then((r) => r.ok, () => false);
+    setBusy(false);
+    if (ok) router.refresh();
+    else alert(labels.failed);
+  }
+
+  async function upload(file: File) {
     const fd = new FormData();
     fd.append("file", file);
-    const res = await fetch(`/api/patients/${patientId}/photo`, { method: "POST", body: fd });
-    setBusy(false);
-    if (!res.ok) {
-      alert(labels.failed);
-      return;
-    }
-    router.refresh();
+    await send({ method: "POST", body: fd });
   }
 
   async function remove() {
-    setBusy(true);
-    await fetch(`/api/patients/${patientId}/photo`, { method: "DELETE" });
-    setBusy(false);
-    router.refresh();
+    await send({ method: "DELETE" });
   }
 
   return (
@@ -58,7 +57,7 @@ export function PatientPhotoEditor({
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) upload(f);
+          if (f) void upload(f);
           e.target.value = "";
         }}
       />

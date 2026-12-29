@@ -94,14 +94,16 @@ def _get_tesseract_confidence_pdf(file_bytes: bytes) -> float:
         import pypdfium2 as pdfium
         import pytesseract
 
-        doc = pdfium.PdfDocument(file_bytes)
-        if len(doc) == 0:
-            return 0.0
-
-        # Render first page
-        bitmap = doc[0].render(scale=200 / 72)
-        img = bitmap.to_pil()
-        doc.close()
+        from pdf_lock import PDFIUM
+        with PDFIUM:
+            doc = pdfium.PdfDocument(file_bytes)
+            try:
+                if len(doc) == 0:
+                    return 0.0
+                # Render first page
+                img = doc[0].render(scale=200 / 72).to_pil()
+            finally:
+                doc.close()
 
         data = pytesseract.image_to_data(img, lang="deu+eng", output_type=pytesseract.Output.DICT)
         confidences = [int(c) for c in data["conf"] if int(c) > 0]

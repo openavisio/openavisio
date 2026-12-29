@@ -8,6 +8,8 @@ import logging
 
 import pypdfium2 as pdfium
 
+from pdf_lock import PDFIUM
+
 from backend import get_vision_backend, get_model, get_num_ctx
 from image_prep import deshade
 from page_analysis import is_table_like
@@ -79,18 +81,23 @@ def _vision_ocr_image(image_bytes: bytes, backend, model: str) -> dict:
 
 def _vision_ocr_pdf(file_bytes: bytes, backend, model: str) -> dict:
     """Vision OCR: render each PDF page and extract text via vision model."""
-    doc = pdfium.PdfDocument(file_bytes)
+    # the pages are rendered under the lock and read by the model outside it:
+    # a letter being read must not hold up every page image for minutes
+    with PDFIUM:
+        doc = pdfium.PdfDocument(file_bytes)
+        try:
+            pages = [page.render(scale=200 / 72).to_pil() for page in doc]
+        finally:
+            doc.close()
     all_text = []
-    page_count = len(doc)
+    page_count = len(pages)
 
-    for i, page in enumerate(doc):
-        bitmap = page.render(scale=200 / 72)
-        pil_image = deshade(bitmap.to_pil())  # ADR 028: recover grey-shaded table columns
+    for i, rendered in enumerate(pages):
+        pil_image = deshade(rendered)  # ADR 028: recover grey-shaded table columns
         buf = io.BytesIO()
         pil_image.save(buf, format="PNG")
         logger.info("Vision OCR on page %d/%d", i + 1, page_count)
         all_text.append(_read_page(backend, model, buf.getvalue()))
 
-    doc.close()
     text = "\n\n".join(all_text)
     return {"text": text, "confidence": None, "method": "vision"}

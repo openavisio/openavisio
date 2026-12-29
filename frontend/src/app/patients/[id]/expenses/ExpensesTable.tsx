@@ -75,23 +75,23 @@ export function ExpensesTable({ expenses, summary }: { expenses: Expense[]; summ
           const isOpen = revealed === e.id;
           return (
             <div key={e.id} className={`overflow-hidden rounded-xl border bg-card ${proposed ? "bg-amber-500/5" : ""}`}>
-              <div className="p-4" onClick={() => setRevealed(isOpen ? null : e.id)}>
-                <div className="flex items-start justify-between gap-2">
+              <button type="button" aria-expanded={isOpen} className="block w-full p-4 text-left" onClick={() => setRevealed(isOpen ? null : e.id)}>
+                <span className="flex items-start justify-between gap-2">
                   <span className="min-w-0 truncate text-sm font-medium">{t(`cat.${e.category}`)}</span>
                   <span className="shrink-0 font-semibold tabular-nums">{eur(e.amount)}</span>
-                </div>
-                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                </span>
+                <span className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">
                     {e.incurred_on ? formatDate(e.incurred_on, locale) : "—"}{e.note ? ` · ${e.note}` : ""}
                   </span>
                   <StatusBadge proposed={proposed} />
-                </div>
+                </span>
                 {e.reimbursed_amount != null && (
-                  <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+                  <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
                     {t("Reimbursed")} {eur(e.reimbursed_amount)} · {t("Open")} {eur(openOf(e))}
-                  </div>
+                  </span>
                 )}
-              </div>
+              </button>
               {isOpen && <Actions e={e} iconBar />}
             </div>
           );

@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { CalendarClock, Copy, Check, Trash2, Plus, AlertTriangle } from "lucide-react";
 import { useTranslations, useFormatter } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 import {
   type CalendarFeed,
   createCalendarFeedAction,
@@ -12,16 +13,17 @@ import {
 
 export function CalendarFeedPanel({ patientId }: { patientId: string }) {
   const t = useTranslations("CalendarFeed");
+  const tc = useTranslations("Common");
   const f = useFormatter();
   const [feeds, setFeeds] = useState<CalendarFeed[]>([]);
   const [freshUrl, setFreshUrl] = useState("");
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
-    listCalendarFeedsAction(patientId).then(setFeeds);
-  }, [patientId]);
+    listCalendarFeedsAction(patientId).then(setFeeds).catch(() => setError(tc("Error")));
+  }, [patientId, tc]);
 
   function create() {
     setError("");
@@ -66,11 +68,7 @@ export function CalendarFeedPanel({ patientId }: { patientId: string }) {
             <button
               type="button"
               className="flex items-center gap-1 rounded-md border px-2 py-1 text-xs hover:bg-accent"
-              onClick={() => {
-                navigator.clipboard.writeText(freshUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
+              onClick={() => copy(freshUrl)}
             >
               {copied ? <Check className="size-3" aria-hidden="true" /> : <Copy className="size-3" aria-hidden="true" />}
               {copied ? t("copied") : t("copy")}

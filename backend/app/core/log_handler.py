@@ -111,8 +111,6 @@ async def start_log_subscriber(redis_url: str) -> None:
                 except Exception:
                     pass
             await asyncio.sleep(0)
-    except asyncio.CancelledError:
-        pass
     finally:
         await pubsub.unsubscribe(REDIS_CHANNEL)
         await client.aclose()
@@ -128,47 +126,44 @@ async def start_db_flush_task(engine) -> None:
     from app.models.log_entry import LogEntry
 
     flush_counter = 0
-    try:
-        while True:
-            await asyncio.sleep(5)
-            batch: list[dict] = []
-            try:
-                while True:
-                    batch.append(_db_queue.get_nowait())
-            except asyncio.QueueEmpty:
-                pass
+    while True:
+        await asyncio.sleep(5)
+        batch: list[dict] = []
+        try:
+            while True:
+                batch.append(_db_queue.get_nowait())
+        except asyncio.QueueEmpty:
+            pass
 
-            if not batch:
-                flush_counter += 1
-                if flush_counter >= 720:  # prune once every hour (720 × 5s)
-                    flush_counter = 0
-                    cutoff = datetime.now(UTC) - timedelta(days=LOG_RETENTION_DAYS)
+        if not batch:
+            flush_counter += 1
+            if flush_counter >= 720:  # prune once every hour (720 × 5s)
+                flush_counter = 0
+                cutoff = datetime.now(UTC) - timedelta(days=LOG_RETENTION_DAYS)
+                try:
+                    async with AsyncSession(engine) as session:
+                        await session.execute(delete(LogEntry).where(LogEntry.timestamp < cutoff))
+                        await session.commit()
+                except Exception:
+                    pass
+            continue
+
+        flush_counter = 0
+        try:
+            async with AsyncSession(engine) as session:
+                for entry in batch:
                     try:
-                        async with AsyncSession(engine) as session:
-                            await session.execute(delete(LogEntry).where(LogEntry.timestamp < cutoff))
-                            await session.commit()
+                        ts = datetime.fromisoformat(entry["ts"])
                     except Exception:
-                        pass
-                continue
-
-            flush_counter = 0
-            try:
-                async with AsyncSession(engine) as session:
-                    for entry in batch:
-                        try:
-                            ts = datetime.fromisoformat(entry["ts"])
-                        except Exception:
-                            ts = datetime.now(UTC)
-                        session.add(LogEntry(
-                            level=entry.get("level", "INFO")[:10],
-                            logger=entry.get("logger", "unknown")[:200],
-                            message=entry.get("msg", ""),
-                            source=entry.get("source", "unknown")[:50],
-                            timestamp=ts,
-                            exc=entry.get("exc"),
-                        ))
-                    await session.commit()
-            except Exception:
-                pass
-    except asyncio.CancelledError:
-        pass
+                        ts = datetime.now(UTC)
+                    session.add(LogEntry(
+                        level=entry.get("level", "INFO")[:10],
+                        logger=entry.get("logger", "unknown")[:200],
+                        message=entry.get("msg", ""),
+                        source=entry.get("source", "unknown")[:50],
+                        timestamp=ts,
+                        exc=entry.get("exc"),
+                    ))
+                await session.commit()
+        except Exception:
+            pass

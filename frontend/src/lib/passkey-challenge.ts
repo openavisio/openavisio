@@ -20,7 +20,7 @@ export function verifyChallenge(signed: string, secret: string): string | null {
   const challenge = signed.slice(firstDot + 1, lastDot);
   const sig = signed.slice(lastDot + 1);
 
-  if (Date.now() - parseInt(ts) > MAX_AGE_MS) return null;
+  if (Date.now() - Number.parseInt(ts) > MAX_AGE_MS) return null;
 
   const payload = `${ts}.${challenge}`;
   const expectedSig = createHmac("sha256", secret).update(payload).digest("base64url");

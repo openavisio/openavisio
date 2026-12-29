@@ -62,7 +62,7 @@ export function PasskeysSection({ initialPasskeys }: Props) {
   }
 
   async function handleDelete(id: string) {
-    const result = await deletePasskeyAction(id);
+    const result = await deletePasskeyAction(id).catch(() => ({ error: t("Errors.PasskeyDelete") }));
     if (!result.error) {
       setPasskeys((prev) => prev.filter((p) => p.id !== id));
     } else {
@@ -73,7 +73,7 @@ export function PasskeysSection({ initialPasskeys }: Props) {
   async function handleRename(id: string) {
     const label = editLabel.trim();
     if (!label) return;
-    const result = await renamePasskeyAction(id, label);
+    const result = await renamePasskeyAction(id, label).catch(() => ({ error: t("Errors.PasskeyRename") }));
     if (!result.error) {
       setPasskeys((prev) => prev.map((p) => (p.id === id ? { ...p, label } : p)));
       setEditingId(null);
@@ -100,7 +100,7 @@ export function PasskeysSection({ initialPasskeys }: Props) {
               <div className="flex-1 min-w-0">
                 {editingId === p.id ? (
                   <form
-                    onSubmit={(e) => { e.preventDefault(); handleRename(p.id); }}
+                    onSubmit={(e) => { e.preventDefault(); void handleRename(p.id); }}
                     className="flex items-center gap-2"
                   >
                     <input

@@ -2,11 +2,30 @@
     servers {
         # A proxy in front (NPM) on a private address: take the visitor from its
         # X-Forwarded-For, or every visitor shares the proxy's IP and its rate limits.
-        trusted_proxies static private_ranges
+        # TRUSTED_PROXIES narrows that down (docs/security.md).
+        trusted_proxies static {$TRUSTED_PROXIES:private_ranges}
+        # Read it from the right: the left end is whatever the visitor sent.
+        trusted_proxies_strict
     }
 }
 
-http://{$DOMAIN} {
+# SITE_ADDRESS (docker-compose.prod.yml): http://<domain> behind another proxy, the bare domain for
+# HTTPS from Caddy itself. The fallback is for a container started before the variable existed.
+{$SITE_ADDRESS:http://} {
+    # The visitor's address for the backend's per-IP limits. Set for the whole site, before any
+    # route below, so it always replaces one the visitor sent.
+    request_header X-Real-IP {client_ip}
+
+    # Defaults ("?"): a header the app sets itself wins, e.g. no-referrer on the share links.
+    header {
+        ?X-Frame-Options "SAMEORIGIN"
+        ?Content-Security-Policy "frame-ancestors 'self'"
+        ?X-Content-Type-Options "nosniff"
+        ?Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+        -X-Powered-By
+    }
+
     # /api/* goes to the backend, so every Next route handler needs its own line here first.
     handle /api/auth/* {
         reverse_proxy frontend:3000
@@ -30,6 +49,10 @@ http://{$DOMAIN} {
         reverse_proxy frontend:3000
     }
     handle /api/patients/*/chat {
+        reverse_proxy frontend:3000
+    }
+    # The Next.js handler forwards the signed-in user's document status request.
+    handle /api/patients/*/documents/run {
         reverse_proxy frontend:3000
     }
     handle_path /api/backend/* {

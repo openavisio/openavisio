@@ -105,6 +105,9 @@ export default async function PrivacyPage() {
                 Einwilligungsbanner ist mangels Cookies und Profilbildung nicht
                 erforderlich.
               </p>
+              {process.env.DEMO_MODE === "true" && (
+                <p>In der Demo zählen wir den Start, fehlgeschlagene Anmeldungen beim Direktstart, das Öffnen der Beispielakte und einzelner Bereiche sowie Klicks auf Chat und Beispielupload. Wir übertragen dafür feste Bezeichnungen ohne Akten-IDs, Seitenadressen, Dokumentinhalte oder Eingaben.</p>
+              )}
               <p>
                 Du kannst dem jederzeit widersprechen: <UmamiOptOut />
               </p>

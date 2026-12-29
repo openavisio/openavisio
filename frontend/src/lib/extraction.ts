@@ -52,6 +52,9 @@ export type ExtractionJson = {
   diagnoses?: Diagnosis[];
   medications?: Medication[];
   observations?: Observation[];
+  document_type?: string;
+  /** lines that look like a lab result and could not be read */
+  lab_unread?: number;
   appointments?: Appointment[];
   recommendations?: string[];
   decision?: Decision | null;

@@ -46,7 +46,7 @@ export function AddMeasurementPanel({
           category: "measurement",
           code: selectedType.code,
           code_display: selectedType.display,
-          value_quantity: parseFloat(value),
+          value_quantity: Number.parseFloat(value),
           value_unit: selectedType.unit,
           effective_date_time: date,
         });

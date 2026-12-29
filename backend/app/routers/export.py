@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 import re
@@ -69,22 +70,9 @@ async def export_zip(
     ).order_by(DocumentReference.created_at, DocumentReference.id))).scalars().all()  # same names, same order every time
     kek = await get_patient_kek(db, patient_id) if docs else None
 
-    # a temp file, not memory: a record with years of scans would not fit next to five Deployments
-    out = tempfile.TemporaryFile()
-    used: set[str] = set()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("fhir.json", json.dumps(bundle, indent=2))
-        missing = []
-        for doc in docs:
-            name = _unique(f"documents/{_safe(doc.file_name or str(doc.id))}", used)
-            try:
-                zf.writestr(name, decrypt_document(get_storage().read(doc.storage_path), doc.encrypted_dek, kek))
-            except Exception:  # one unreadable file must not cost the family the rest of its export
-                log.exception("export: document %s unreadable", doc.id)
-                missing.append(name)
-        if missing:
-            zf.writestr("documents/MISSING.txt", "These documents could not be read:\n" + "\n".join(missing) + "\n")
-    out.seek(0)
+    # plain values: the thread must not touch the ORM objects
+    files = [(str(d.id), d.file_name, d.storage_path, d.encrypted_dek) for d in docs]
+    out = await asyncio.to_thread(_write_zip, bundle, files, kek)
 
     name = " ".join(filter(None, [user.first_name, user.last_name])) or user.email
     db.add(AuditLog(timestamp=datetime.now(UTC), user_id=user.id, user_name=name, entity_type="Patient",
@@ -97,6 +85,27 @@ async def export_zip(
                 yield block
     return StreamingResponse(chunks(), media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="openavisio-{patient_id}.zip"'})
+
+
+def _write_zip(bundle: dict, files: list[tuple], kek: bytes | None):
+    """Runs in a thread: decrypting and packing years of scans would stall every other request."""
+    # a temp file, not memory: a record with years of scans would not fit next to five Deployments
+    out = tempfile.TemporaryFile()
+    used: set[str] = set()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("fhir.json", json.dumps(bundle, indent=2))
+        missing = []
+        for doc_id, file_name, storage_path, encrypted_dek in files:
+            name = _unique(f"documents/{_safe(file_name or doc_id)}", used)
+            try:
+                zf.writestr(name, decrypt_document(get_storage().read(storage_path), encrypted_dek, kek))
+            except Exception:  # one unreadable file must not cost the family the rest of its export
+                log.exception("export: document %s unreadable", doc_id)
+                missing.append(name)
+        if missing:
+            zf.writestr("documents/MISSING.txt", "These documents could not be read:\n" + "\n".join(missing) + "\n")
+    out.seek(0)
+    return out
 
 
 def _safe(name: str) -> str:

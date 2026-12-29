@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { forwardedFor } from "@/lib/forwarded";
+import { visitorIp } from "@/lib/forwarded";
 
 const API_URL = process.env.API_URL || "http://localhost:8000";
 
@@ -12,6 +12,6 @@ export async function backendFetch(path: string, init: RequestInit = {}): Promis
     const token = (await auth())?.accessToken;
     if (token) headers.set("Authorization", `Bearer ${token}`);
   }
-  for (const [k, v] of Object.entries(await forwardedFor())) headers.set(k, v);
+  for (const [k, v] of Object.entries(await visitorIp())) headers.set(k, v);
   return fetch(`${API_URL}${path}`, { cache: "no-store", ...init, headers });
 }

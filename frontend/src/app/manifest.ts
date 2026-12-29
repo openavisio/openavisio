@@ -7,9 +7,9 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "The AI assistant for everyone who cares",
     start_url: "/",
     display: "standalone",
-    // warm ivory --background (globals.css), the same as ThemeColorMeta
-    background_color: "#f5f4ee",
-    theme_color: "#f5f4ee",
+    // warm paper --background (globals.css), the same as ThemeColorMeta
+    background_color: "#fffdf9",
+    theme_color: "#fffdf9",
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

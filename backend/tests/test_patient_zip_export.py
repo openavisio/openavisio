@@ -2,6 +2,7 @@
 
 import io
 import json
+import threading
 import zipfile
 from datetime import UTC, datetime
 
@@ -80,3 +81,26 @@ async def test_the_zip_holds_the_bundle_and_every_document(client: AsyncClient, 
     audit = (await db.execute(select(AuditLog).where(AuditLog.action == "exported",
                                                      AuditLog.entity_id == str(patient.id)))).scalar_one()
     assert audit.changes == {"documents": 3} and audit.user_id == owner.id
+
+
+async def test_the_zip_is_packed_off_the_event_loop(client: AsyncClient, db: AsyncSession, monkeypatch):
+    # decrypting and packing years of scans would stall every other request
+    owner = await _user(db, "zip_thread@t.com")
+    patient = Patient(given_name="Emma", family_name="Test", birth_date="2015-04-02", created_by=owner.id)
+    db.add(patient)
+    await db.commit()
+    db.add(PatientAccess(patient_id=patient.id, user_id=owner.id, access_level="view", granted_at=datetime.now(UTC)))
+    await db.commit()
+    await ensure_patient_kek(db, patient.id)
+    await _stored(db, patient, owner, "befund.pdf", b"%PDF")
+
+    threads = []
+
+    def decrypt(*args):
+        threads.append(threading.current_thread())
+        return b"%PDF"
+
+    monkeypatch.setattr("app.routers.export.decrypt_document", decrypt)
+    r = await client.get(f"/api/patients/{patient.id}/export/zip", headers=await _auth(client, "zip_thread@t.com"))
+    assert r.status_code == 200
+    assert threads and threading.main_thread() not in threads

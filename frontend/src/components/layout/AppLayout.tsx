@@ -1,4 +1,5 @@
 import { cookies } from "next/headers"
+import { ReportProblem } from "@/components/ReportProblem"
 import { redirect } from "next/navigation"
 import { auth } from "@/auth"
 import { getOrganization, getGroups, getFavoritePatients } from "@/lib/api"
@@ -66,6 +67,7 @@ export async function AppLayout({ children }: { children: React.ReactNode }) {
           <AppFooter orgName={isHousehold ? undefined : orgName} />
         </div>
       </SidebarInset>
+      <ReportProblem />
       <MobileTabBar userRole={user?.role} userName={user?.name ?? undefined} hasGroups={hasGroups} isHousehold={isHousehold} hosted={hosted} favorites={favorites} />
     </SidebarProvider>
   )

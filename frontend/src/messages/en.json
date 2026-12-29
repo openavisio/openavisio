@@ -13,6 +13,7 @@
     "License": "License",
     "System": "System",
     "Organization": "Organization",
+    "ReportProblem": "Report a problem",
     "Logout": "Logout",
     "Settings": "Settings",
     "DataSharing": "Data Sharing",
@@ -31,7 +32,6 @@
     "Sidebar": "Sidebar",
     "Navigation": "Navigation",
     "ToggleSidebar": "Toggle sidebar",
-    "GroupOverview": "At a glance",
     "GroupEveryday": "Everyday",
     "GroupMedical": "Medical",
     "GroupPaperwork": "Paperwork",
@@ -71,6 +71,7 @@
     "SignInWithPasskey": "Sign in with a passkey",
     "PasskeyError": "Passkey sign-in failed. Please try again.",
     "PasskeyNotSupported": "Your browser doesn't support passkeys.",
+    "OpeningDemo": "Opening the sample record …",
     "DemoTitle": "Demo access, click to fill in",
     "DemoHint": "Public demo with made-up data. You can upload the sample letter and ask questions, but not your own documents.",
     "LostAccess": "Lost your password and passkey?",
@@ -99,6 +100,7 @@
     "Add": "Add",
     "Create": "Create",
     "Update": "Update",
+    "CopyFailed": "Copying did not work. Please select the text and copy it by hand.",
     "Close": "Close",
     "Confirm": "Confirm",
     "Search": "Search",
@@ -561,6 +563,8 @@
   },
   "Verify": {
     "reaction": "Reaction",
+    "ReadWrong": "Something was read wrongly or not at all?",
+    "ReportThis": "Report a problem",
     "suspected": "Suspected",
     "Title": "Verify Document",
     "Observations": "Observations",
@@ -580,6 +584,12 @@
     "Grounds": "Stated grounds",
     "DeadlineDisclaimer": "Calculated from the date of the decision, assuming it was posted that day. This is not legal advice. If in doubt, object early or seek advice — objecting too early costs nothing.",
     "SubmitError": "Verification failed. Please try again.",
+    "LabNoneTitle": "No values were read from this lab report",
+    "LabUnreadTitle": "{count, plural, one {One value was} other {# values were}} not read",
+    "LabIncompleteBody": "The list below is incomplete. Compare it with the document and add the missing values before you save. “Read again” reads the document once more; that takes a few minutes and often gives the same result. The document itself stays stored and readable either way.",
+    "LabReadAgain": "Read again",
+    "AddLabValue": "+ Add value",
+    "ReferenceRange": "Reference",
     "NoDataTitle": "No structured data extracted",
     "NoDataBody": "The pipeline found no structured data in this document. You can still confirm it as reviewed.",
     "ShowLess": "Show less",
@@ -1616,6 +1626,7 @@
     "DeleteError": "The history fact could not be deleted."
   },
   "Umami": {
+    "demoText": "Umami counts demo visits and features opened. No record contents or user input are sent for analytics.",
     "label": "Visitor statistics notice",
     "text": "This installation counts visits with Umami, without cookies and without storing your IP address.",
     "privacy": "Privacy",
@@ -2055,5 +2066,22 @@
       "RF": "broadcasting fee, health criteria under state law",
       "Kl1": "first class with a second-class ticket"
     }
+  },
+  "ReportProblem": {
+    "Title": "Report a problem",
+    "Hint": "Say briefly what is wrong. The report goes to whoever runs this instance.",
+    "Label": "What is wrong?",
+    "Placeholder": "For example: most values of the lab report are missing.",
+    "Attached": "Sent along: your name, your e-mail address, the current page and the version. Please write no health data into the text.",
+    "AttachedDocument": "Sent along: your name, your e-mail address, the current page, the version and how this document was read (kind, status, number of entries found). The document's content is not sent. Please write no health data into the text.",
+    "Send": "Send",
+    "Sending": "Sending …",
+    "Cancel": "Cancel",
+    "Close": "Close",
+    "Sent": "Thank you, your report has arrived. You will get an answer by e-mail.",
+    "Unsent": "This instance names no operator the report could go to.",
+    "SendAsMail": "Send as e-mail to {mail}",
+    "Failed": "The report could not be sent. Please try again later.",
+    "MailSubject": "OpenAvisio: problem reported"
   }
 }

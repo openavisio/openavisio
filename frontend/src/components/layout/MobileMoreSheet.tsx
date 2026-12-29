@@ -7,12 +7,13 @@ import {
   Home, Users, UsersRound, Share2, Settings, Star, Shield, Menu,
   Sun, Moon, Contrast, LogOut, MonitorDot, Building, UserCog, Building2,
   UserPlus, ClipboardList, ScrollText, Bot, BadgeCheck,
-  HeartHandshake, ChevronRight,
+  HeartHandshake, ChevronRight, MessageCircleWarning,
 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import { useHighContrast } from "@/components/providers/HighContrastProvider";
+import { openProblemReport } from "@/components/ReportProblem";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 type Fav = { id: string; given_name: string; family_name: string };
@@ -143,6 +144,10 @@ export function MobileMoreSheet({
           <button type="button" className={`${row} w-full`} onClick={toggle}>
             <Contrast className="size-5" />
             <span>{highContrast ? t("StandardContrast") : t("HighContrast")}</span>
+          </button>
+          <button type="button" className={`${row} w-full`} onClick={() => { setOpen(false); openProblemReport(); }}>
+            <MessageCircleWarning className="size-5" />
+            <span>{t("ReportProblem")}</span>
           </button>
           <button
             type="button"

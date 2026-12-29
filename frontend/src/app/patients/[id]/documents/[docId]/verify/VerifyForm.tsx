@@ -4,9 +4,10 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
-import { verifyDocument } from "@/lib/api";
+import { retryDocument, verifyDocument } from "@/lib/api";
 import { DocumentViewer } from "@/components/DocumentViewer";
-import { Check, ChevronDown, FileText } from "lucide-react";
+import { openProblemReport } from "@/components/ReportProblem";
+import { Check, ChevronDown, FileText, TriangleAlert } from "lucide-react";
 import type { Appointment, Decision, Diagnosis, ExtractionJson, Medication, Observation } from "@/lib/extraction";
 
 interface Props {
@@ -39,6 +40,9 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
   const tc = useTranslations("Common");
   const td = useTranslations("DocDetail");
   const tCal = useTranslations("Calendar");
+  const tcond = useTranslations("Conditions");
+  const cond = (kind: "severity" | "status", raw?: string | null) =>
+    raw && (tcond.has(`${kind}_${raw.toLowerCase()}`) ? tcond(`${kind}_${raw.toLowerCase()}`) : raw);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -69,6 +73,13 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
   const [editedMeds, setEditedMeds] = useState<Medication[]>(() => medications.map((m) => ({ ...m })));
   const [editedMeasurements, setEditedMeasurements] = useState<Observation[]>(() => measurements.map((o) => ({ ...o })));
   const [editedLab, setEditedLab] = useState<Observation[]>(() => labResults.map((o) => ({ ...o })));
+  // A value the reader missed can be typed in; it is saved like a read one.
+  function addLabValue() {
+    const idx = editedLab.length;
+    setEditedLab((prev) => [...prev, { type: "", value: "", unit: "", reference_range: "", category: "lab" }]);
+    setSelectedLab((prev) => { const next = new Set(prev); next.add(idx); return next; });
+    setEditingLab(idx);
+  }
   const [editedAppts, setEditedAppts] = useState<Appointment[]>(() => appointments.map((a) => ({ ...a })));
   const [editedRecs, setEditedRecs] = useState<string[]>(() => [...recommendations]);
 
@@ -96,6 +107,23 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
 
   const [summaryExpanded, setSummaryExpanded] = useState(false);
 
+  // A lab report whose values did not all arrive: say so, and say what to do.
+  const labUnread = extractionJson.lab_unread ?? 0;
+  const labEmpty = extractionJson.document_type === "lab_report" && labResults.length === 0;
+  const isLabReport = extractionJson.document_type === "lab_report";
+  const labIncomplete = labUnread > 0 || labEmpty;
+  function readAgain() {
+    setError(null);
+    startTransition(async () => {
+      try {
+        await retryDocument(docId);
+        router.push(`/patients/${patientId}/documents`);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t("SubmitError"));
+      }
+    });
+  }
+
   const hasContent =
     diagnoses.length > 0 ||
     medications.length > 0 ||
@@ -118,7 +146,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
           medications: editedMeds.filter((_, i) => selectedMeds.has(i)),
           observations: [
             ...editedMeasurements.filter((_, i) => selectedMeasurements.has(i)),
-            ...editedLab.filter((_, i) => selectedLab.has(i)),
+            ...editedLab.filter((o, i) => selectedLab.has(i) && String(o.type ?? "").trim() && String(o.value ?? "").trim()),
           ],
           appointments: editedAppts.filter((_, i) => selectedAppts.has(i)),
           recommendations: editedRecs.filter((_, i) => selectedRecs.has(i)),
@@ -136,6 +164,41 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
 
   const mainContent = (
     <div className="space-y-6">
+      {/* What was read wrongly here is seen by the reader, not by the software (ADR 053). */}
+      <p className="text-sm text-muted-foreground">
+        {t("ReadWrong")}{" "}
+        <button type="button" onClick={() => openProblemReport(docId)} className="font-medium text-primary hover:underline">
+          {t("ReportThis")}
+        </button>
+      </p>
+      {labIncomplete && (
+        <div role="alert" data-testid="lab-incomplete" className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/20 p-5">
+          <div className="flex items-start gap-3">
+            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <div className="min-w-0 space-y-2">
+              <h2 className="font-semibold">{labEmpty ? t("LabNoneTitle") : t("LabUnreadTitle", { count: labUnread })}</h2>
+              <p className="text-sm text-muted-foreground">{t("LabIncompleteBody")}</p>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={addLabValue}
+                  className="rounded-lg border border-amber-400 dark:border-amber-700 bg-background px-3 py-1.5 text-sm font-medium hover:bg-accent"
+                >
+                  {t("AddLabValue")}
+                </button>
+                <button
+                  type="button"
+                  onClick={readAgain}
+                  disabled={isPending}
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent disabled:opacity-50"
+                >
+                  {t("LabReadAgain")}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Empty state */}
       {!hasContent && (
         <div className="rounded-xl border bg-card p-8 text-center space-y-2">
@@ -305,7 +368,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
                     )}
                   </div>
                   <div className="text-muted-foreground">
-                    {[editedDx[i].category === "allergy" && editedDx[i].reaction, editedDx[i].severity, editedDx[i].status, editedDx[i].onset_date].filter(Boolean).join(" · ")}
+                    {[editedDx[i].category === "allergy" && editedDx[i].reaction, cond("severity", editedDx[i].severity), cond("status", editedDx[i].status), editedDx[i].onset_date].filter(Boolean).join(" · ")}
                   </div>
                 </div>
               )}
@@ -380,9 +443,12 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
       )}
 
       {/* Lab Results */}
-      {labResults.length > 0 && (
-        <SelectionSection title={td("labResults")}>
-          {labResults.map((_, i) => (
+      {(editedLab.length > 0 || isLabReport) && (
+        <SelectionSection
+          title={td("labResults")}
+          action={<button onClick={addLabValue} className="text-xs text-primary hover:underline font-medium">{t("AddLabValue")}</button>}
+        >
+          {editedLab.map((_, i) => (
             <EditableCheckRow
               key={i}
               checked={selectedLab.has(i)}
@@ -392,14 +458,15 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
               onDone={() => setEditingLab(null)}
             >
               {editingLab === i ? (
-                <div className="grid grid-cols-3 gap-2 text-sm">
+                <div className="grid grid-cols-2 gap-2 text-sm">
                   <LabeledInput label={tc("Type")} value={editedLab[i].type ?? ""} onChange={(v) => patchObs(editedLab, setEditedLab, i, "type", v)} />
                   <LabeledInput label={tc("Value")} value={String(editedLab[i].value ?? "")} onChange={(v) => patchObs(editedLab, setEditedLab, i, "value", v)} />
                   <LabeledInput label={t("Unit")} value={editedLab[i].unit ?? ""} onChange={(v) => patchObs(editedLab, setEditedLab, i, "unit", v)} />
+                  <LabeledInput label={t("ReferenceRange")} value={editedLab[i].reference_range ?? ""} onChange={(v) => patchObs(editedLab, setEditedLab, i, "reference_range", v)} />
                 </div>
               ) : (
                 <div className="text-sm">
-                  <div className="font-medium">{editedLab[i].type ?? t("LabResult")}</div>
+                  <div className="font-medium">{editedLab[i].type || t("LabResult")}</div>
                   <div className="text-muted-foreground">
                     {editedLab[i].unit ? `${editedLab[i].value} ${editedLab[i].unit}` : String(editedLab[i].value ?? "")}
                   </div>

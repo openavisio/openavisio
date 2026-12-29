@@ -45,11 +45,13 @@ async def _get_smtp_config(db) -> dict | None:
     }
 
 
-def _send_smtp(smtp_cfg: dict, to_email: str, subject: str, html: str, text: str) -> None:
+def _send_smtp(smtp_cfg: dict, to_email: str, subject: str, html: str, text: str, reply_to: str | None = None) -> None:
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = smtp_cfg["from_address"]
     msg["To"] = to_email
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg.attach(MIMEText(text, "plain", "utf-8"))
     msg.attach(MIMEText(html, "html", "utf-8"))
 

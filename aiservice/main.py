@@ -301,6 +301,8 @@ class PullRequest(BaseModel):
 
 # Track active model pulls: model_name -> {status, completed, total, error}
 _pull_status: dict[str, dict] = {}
+# asyncio keeps only a weak reference to a task: without this a pull can be collected midway
+_pull_tasks: set[asyncio.Task] = set()
 
 
 def _sync_pull(model: str):
@@ -387,7 +389,9 @@ async def pull_model(request: PullRequest):
             logger.exception("_do_pull: FAILED for '%s': %s", model, e)
             _pull_status[model] = {"status": "failed", "detail": "", "completed": 0, "total": 0, "error": str(e)}
 
-    asyncio.create_task(_do_pull())
+    task = asyncio.create_task(_do_pull())
+    _pull_tasks.add(task)
+    task.add_done_callback(_pull_tasks.discard)
     return {"success": True, "model": model, "started": True, "error": None}
 
 
@@ -616,11 +620,18 @@ async def render_page_endpoint(page: int = 0, width: int = 1200, file: UploadFil
     width = max(200, min(width, 2000))
 
     def render() -> tuple[bytes, int]:
-        pdf = pdfium.PdfDocument(data)
-        p = pdf[page]
+        from pdf_lock import PDFIUM
+        with PDFIUM:  # the preview view asks for a dozen pages at once
+            pdf = pdfium.PdfDocument(data)
+            try:
+                p = pdf[page]
+                image = p.render(scale=width / p.get_width()).to_pil()
+                count = len(pdf)
+            finally:
+                pdf.close()
         buf = io.BytesIO()
-        p.render(scale=width / p.get_width()).to_pil().save(buf, "PNG", optimize=True)
-        return buf.getvalue(), len(pdf)
+        image.save(buf, "PNG", optimize=True)
+        return buf.getvalue(), count
     try:
         png, count = await asyncio.to_thread(render)
     except IndexError:

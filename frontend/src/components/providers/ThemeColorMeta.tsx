@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useTheme } from "next-themes";
 
 // Must match the --background of each theme in globals.css
-const COLORS = { light: "#f5f4ee", dark: "#262624" } as const;
+const COLORS = { light: "#fffdf9", dark: "#201e1e" } as const;
 
 /** Keep the browser chrome in step with the app's theme.
  *

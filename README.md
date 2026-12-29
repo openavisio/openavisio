@@ -117,8 +117,6 @@ Requirements, reverse proxy, Ollama and updating: **[Self-hosting guide](docs/se
 | [Security](docs/security.md) | Secrets, document encryption, authentication, audit log |
 | [Backup and restore](docs/backup-restore.md) | What is backed up and how to get it back |
 | [Models](docs/models.md) | Which models to run and what each GPU size costs in quality |
-| [GDPR paperwork](docs/gdpr-checklist.md) | Checklist, [DPIA](docs/dpia.md), [RoPA](docs/ropa.md), [AVV template](docs/avv-vorlage.md), [breach response](docs/breach-response.md) |
-| [Decisions](docs/adr/) | Why things are the way they are, one record per decision |
 | [Glossary](GLOSSARY.md) | The words the project uses, and what they mean here |
 
 ## Editions

@@ -13,6 +13,7 @@
     "License": "Lizenz",
     "System": "System",
     "Organization": "Organisation",
+    "ReportProblem": "Problem melden",
     "Logout": "Abmelden",
     "Settings": "Einstellungen",
     "DataSharing": "Datenfreigabe",
@@ -31,10 +32,9 @@
     "Sidebar": "Seitenleiste",
     "Navigation": "Navigation",
     "ToggleSidebar": "Seitenleiste ein- oder ausblenden",
-    "GroupOverview": "Auf einen Blick",
     "GroupEveryday": "Alltag",
     "GroupMedical": "Medizin",
-    "GroupPaperwork": "Papierkram",
+    "GroupPaperwork": "Unterlagen",
     "UserMenu": "Konto"
   },
   "Auth": {
@@ -71,6 +71,7 @@
     "SignInWithPasskey": "Mit Passkey anmelden",
     "PasskeyError": "Passkey-Anmeldung fehlgeschlagen. Bitte erneut versuchen.",
     "PasskeyNotSupported": "Dein Browser unterstützt keine Passkeys.",
+    "OpeningDemo": "Die Beispielakte wird geöffnet …",
     "DemoTitle": "Demo-Zugang, zum Ausfüllen anklicken",
     "DemoHint": "Öffentliche Demo mit erfundenen Daten. Du kannst den Beispielbrief hochladen und Fragen stellen, eigene Unterlagen nicht.",
     "LostAccess": "Passwort und Passkey verloren?",
@@ -99,6 +100,7 @@
     "Add": "Hinzufügen",
     "Create": "Erstellen",
     "Update": "Aktualisieren",
+    "CopyFailed": "Kopieren hat nicht geklappt. Bitte den Text markieren und von Hand kopieren.",
     "Close": "Schließen",
     "Confirm": "Bestätigen",
     "Search": "Suchen",
@@ -561,6 +563,8 @@
   },
   "Verify": {
     "reaction": "Reaktion",
+    "ReadWrong": "Etwas wurde falsch oder gar nicht gelesen?",
+    "ReportThis": "Problem melden",
     "suspected": "Verdacht",
     "Title": "Dokument verifizieren",
     "Observations": "Befunde",
@@ -580,6 +584,12 @@
     "Grounds": "Begründung der Kasse",
     "DeadlineDisclaimer": "Berechnet aus dem Bescheiddatum, unter der Annahme, dass der Bescheid an diesem Tag zur Post ging. Das ist keine Rechtsberatung. Im Zweifel früher widersprechen oder beraten lassen, zu früh widersprechen kostet nichts.",
     "SubmitError": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+    "LabNoneTitle": "Aus diesem Laborbefund wurden keine Werte gelesen",
+    "LabUnreadTitle": "{count, plural, one {Ein Wert wurde} other {# Werte wurden}} nicht gelesen",
+    "LabIncompleteBody": "Die Liste unten ist unvollständig. Vergleichen Sie sie mit dem Dokument und tragen Sie fehlende Werte nach, bevor Sie speichern. „Erneut auslesen“ liest das Dokument noch einmal; das dauert einige Minuten und bringt oft dasselbe Ergebnis. Das Dokument selbst bleibt in jedem Fall gespeichert und lesbar.",
+    "LabReadAgain": "Erneut auslesen",
+    "AddLabValue": "+ Wert hinzufügen",
+    "ReferenceRange": "Referenz",
     "NoDataTitle": "Keine strukturierten Daten gefunden",
     "NoDataBody": "In diesem Dokument wurden keine strukturierten Daten gefunden. Du kannst es trotzdem als geprüft bestätigen.",
     "ShowLess": "Weniger anzeigen",
@@ -1616,6 +1626,7 @@
     "DeleteError": "Die Angabe konnte nicht gelöscht werden."
   },
   "Umami": {
+    "demoText": "Umami zählt Demo-Aufrufe und welche Funktionen geöffnet werden. Keine Akteninhalte oder Eingaben werden dafür übertragen.",
     "label": "Hinweis zur Besucherstatistik",
     "text": "Diese Installation zählt Besuche mit Umami, ohne Cookies und ohne Speicherung der IP-Adresse.",
     "privacy": "Datenschutz",
@@ -2055,5 +2066,22 @@
       "RF": "Rundfunkbeitrag, gesundheitliche Voraussetzungen nach Landesrecht",
       "Kl1": "1. Wagenklasse mit Fahrkarte der 2. Klasse"
     }
+  },
+  "ReportProblem": {
+    "Title": "Problem melden",
+    "Hint": "Beschreiben Sie kurz, was nicht stimmt. Die Meldung geht an den Betreiber dieser Instanz.",
+    "Label": "Was stimmt nicht?",
+    "Placeholder": "Zum Beispiel: Im Laborbefund fehlen die meisten Werte.",
+    "Attached": "Mitgeschickt werden Ihr Name, Ihre E-Mail-Adresse, die aktuelle Seite und die Version. Bitte schreiben Sie keine Gesundheitsdaten in den Text.",
+    "AttachedDocument": "Mitgeschickt werden Ihr Name, Ihre E-Mail-Adresse, die aktuelle Seite, die Version und Angaben dazu, wie dieses Dokument gelesen wurde (Art, Status, Anzahl der erkannten Einträge). Der Inhalt des Dokuments wird nicht mitgeschickt. Bitte schreiben Sie keine Gesundheitsdaten in den Text.",
+    "Send": "Senden",
+    "Sending": "Wird gesendet …",
+    "Cancel": "Abbrechen",
+    "Close": "Schließen",
+    "Sent": "Danke, Ihre Meldung ist angekommen. Sie bekommen eine Antwort per E-Mail.",
+    "Unsent": "Diese Instanz hat keinen Betreiber hinterlegt, an den die Meldung gehen kann.",
+    "SendAsMail": "Als E-Mail an {mail} senden",
+    "Failed": "Die Meldung konnte nicht gesendet werden. Bitte versuchen Sie es später noch einmal.",
+    "MailSubject": "OpenAvisio: Problem gemeldet"
   }
 }

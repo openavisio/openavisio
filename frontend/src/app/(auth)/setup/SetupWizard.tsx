@@ -75,7 +75,7 @@ export function SetupWizard({ hosted }: { hosted: boolean }) {
     if (!state.smtp.skip && state.smtp.host) {
       body.smtp = {
         host: state.smtp.host,
-        port: parseInt(state.smtp.port) || 587,
+        port: Number.parseInt(state.smtp.port) || 587,
         user: state.smtp.user || undefined,
         password: state.smtp.password || undefined,
         from_address: state.smtp.from || undefined,

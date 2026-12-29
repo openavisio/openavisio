@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
+import { demoStep } from "@/components/DemoAnalytics";
+import { useEffect, useRef, useState } from "react";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -30,6 +31,45 @@ export function LoginForm({ demoMode = false }: { demoMode?: boolean }) {
     urlError === "SessionExpired" ? t("SessionExpired") : ""
   );
   const [loading, setLoading] = useState(false);
+
+  // Only the demo root requests automatic entry. Manual login and sign-out
+  // continue to use /login. Use the same public account and sign-in flow.
+  const direct = demoMode && params.get("demo") === "1";
+  const started = useRef(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!direct || started.current) return;
+    started.current = true;
+    async function enter() {
+      try {
+        const { email, password } = DEMO_ACCOUNTS[0];
+        const result = await signIn("credentials", {
+          email, password, redirect: false, redirectTo: "/",
+        });
+        if (result?.ok && !result.error) {
+          // A blocked cookie must not cause another automatic attempt.
+          router.replace("/?opened=1");
+          return;
+        }
+        setError(result?.code === "rate_limited" ? t("TooManyAttempts") : t("SignInFailed"));
+      } catch {
+        setError(t("SignInFailed"));
+      }
+      setFailed(true);
+      demoStep("login-failed");
+    }
+    void enter();
+  }, [direct, router, t]);
+
+  if (direct && !failed) {
+    return (
+      <main className="flex min-h-[65vh] flex-col items-center justify-center gap-5 p-6 text-center">
+        <BrandWordmark />
+        <p role="status">{t("OpeningDemo")}</p>
+        <a className="underline text-sm" href="/login">{t("SignIn")}</a>
+      </main>
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -74,7 +114,7 @@ export function LoginForm({ demoMode = false }: { demoMode?: boolean }) {
       <div className="w-full max-w-md">
         <div className="bg-card rounded-xl shadow-lg p-8 space-y-6">
           <div className="text-center">
-            <Image src="/logo.png" alt="OpenAvisio" width={80} height={80} className="mx-auto mb-3" />
+            <BrandWordmark />
             <p className="text-muted-foreground">{t("SignIn")}</p>
           </div>
 

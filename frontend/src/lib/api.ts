@@ -98,6 +98,8 @@ export const getDocumentDetail = async (id: string) => api.get<S<"DocumentDetail
 export const verifyDocument = async (id: string, data: S<"VerifyDocumentRequest">) => api.post<S<"DocumentDetailDto">>(`/api/documents/${id}/verify`, data);
 export const updateDocument = async (id: string, data: { issued_date?: string | null; description?: string | null; type?: string | null; correspondent_id?: string | null }) => api.patch<S<"DocumentDto">>(`/api/documents/${id}`, data);
 export const deleteDocument = async (id: string) => api.delete<void>(`/api/documents/${id}`);
+// ADR 053: a user tells the operator that something is wrong
+export const reportProblem = async (data: S<"ProblemReport">) => api.post<S<"ProblemReportResult">>("/api/problem-reports", data);
 export const retryDocument = async (id: string) => api.post<{ job_id: string | null; stage: string }>(`/api/documents/${id}/retry`);
 
 // What each letter adds over the earlier ones (ADR 058)

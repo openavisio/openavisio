@@ -62,15 +62,17 @@ def _first_url(raw: str) -> str:
 # that prints the closing marker itself would end the fence early and place
 # whatever follows on the instruction side (#63). So marker look-alikes in
 # untrusted text lose their dashes before the text goes into a prompt.
+# A match only starts at the first dash of a run and trailing blanks are cut in defuse():
+# otherwise a long dashed line in a document costs quadratic time and stalls the service.
 _MARKER = re.compile(
-    r"-{2,}[ \t]*((?:END|DOCUMENT|CONTEXT|REPORT|FORM|RECORD|QUESTIONS|KNOWN)\b[^\n-]*?)[ \t]*-{2,}",
+    r"(?<!-)-{2,}[ \t]*((?:END|DOCUMENT|CONTEXT|REPORT|FORM|RECORD|QUESTIONS|KNOWN)\b[^\n-]*)-{2,}",  # NOSONAR S8786: linear, see above
     re.IGNORECASE,
 )
 
 
 def defuse(text: str) -> str:
     """Untrusted text with our fence markers taken out of it."""
-    return _MARKER.sub(lambda m: f"({m.group(1)})", text)
+    return _MARKER.sub(lambda m: f"({m.group(1).rstrip(' \t')})", text)
 
 
 # --- Abstract backend ---

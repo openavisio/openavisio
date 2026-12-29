@@ -87,7 +87,7 @@ services:
       DOCUMENT_STORAGE_PATH: /data/documents
       EMBEDDING_SCHEDULER_BATCH_SIZE: ${EMBEDDING_SCHEDULER_BATCH_SIZE:-50}
       CORS_ORIGINS: ${CORS_ORIGINS}
-      APP_URL: https://${DOMAIN}
+      APP_URL: ${APP_URL:-https://${DOMAIN}}
       WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-${DOMAIN}}
       WEBAUTHN_RP_NAME: ${WEBAUTHN_RP_NAME:-OpenAvisio}
       WEBAUTHN_ORIGIN: ${WEBAUTHN_ORIGIN:-https://${DOMAIN}}
@@ -129,7 +129,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       # Operator copy of pipeline alerts, counts only (#250)
       OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
-      APP_URL: https://${DOMAIN}
+      APP_URL: ${APP_URL:-https://${DOMAIN}}
       DOCUMENT_STORAGE_PATH: /data/documents
     volumes:
       - document-data:/data/documents
@@ -163,7 +163,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-}
       # Operator copy of pipeline alerts, counts only (#250)
       OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
-      APP_URL: https://${DOMAIN}
+      APP_URL: ${APP_URL:-https://${DOMAIN}}
       DOCUMENT_STORAGE_PATH: /data/documents
     volumes:
       - document-data:/data/documents
@@ -248,7 +248,11 @@ services:
       - "80:80"
       - "443:443"
     environment:
-      DOMAIN: ${DOMAIN}
+      # http://<domain>: a proxy in front terminates TLS. The bare domain: Caddy gets a
+      # Let's Encrypt certificate itself. setup.sh asks which one.
+      SITE_ADDRESS: ${SITE_ADDRESS:-http://${DOMAIN}}
+      # whose X-Forwarded-For to believe; the proxy's own address is tighter than the default
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-private_ranges}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

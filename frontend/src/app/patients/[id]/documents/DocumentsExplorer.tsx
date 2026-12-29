@@ -99,6 +99,7 @@ function useRemembered<T extends string>(key: string, values: readonly T[], fall
 }
 
 function NoveltyLine({ n }: { n?: Novelty | null }) {
+  const locale = useLocale();
   const t = useTranslations("DocumentsPage");
   if (n === undefined) return null;
   // null: still loading; a bar where the line will be, not a skeleton for the whole card
@@ -109,7 +110,7 @@ function NoveltyLine({ n }: { n?: Novelty | null }) {
     n.new.observations && t("newObservations", { count: n.new.observations }),
   ].filter(Boolean);
   const repeats = n.repeats && t("repeats", {
-    label: simplifyCorrespondent(n.repeats.label ?? "") || "?", date: n.repeats.issued_date ? formatDate(n.repeats.issued_date) : "",
+    label: simplifyCorrespondent(n.repeats.label ?? "") || "?", date: n.repeats.issued_date ? formatDate(n.repeats.issued_date, locale) : "",
   });
   if (!parts.length && !n.known) return null;
   return (
@@ -169,6 +170,7 @@ function minutesLeft(run: Doc[], waiting: number): number | null {
 // One bar for the whole run instead of a spinner on every card: how far, how long
 // still, which letter right now. The queue itself waits folded underneath.
 function ProcessingPanel({ docs, active, patientId, title }: { docs: Doc[]; active: Doc[]; patientId: string; title: (d: Doc) => string }) {
+  const locale = useLocale();
   const t = useTranslations("DocumentsPage");
   const [open, setOpen] = useState(false);
   const run = currentRun(docs, active);
@@ -220,7 +222,7 @@ function ProcessingPanel({ docs, active, patientId, title }: { docs: Doc[]; acti
                     <span className="text-muted-foreground">{" · "}{title(d)}</span>
                   </span>
                   <span className={`shrink-0 text-xs ${d.processing_status === "failed" ? "text-destructive" : "text-muted-foreground"}`}>
-                    {d.processing_status === "failed" ? t("failed") : d.issued_date ? formatDate(d.issued_date) : t("noDate")}
+                    {d.processing_status === "failed" ? t("failed") : d.issued_date ? formatDate(d.issued_date, locale) : t("noDate")}
                   </span>
                 </Link>
               </li>
@@ -273,12 +275,46 @@ type StatusKey = keyof typeof STATUSES;
 // A year, a Correspondent or "no date": folded to a heading, with its months inside
 type Section = { key: string; label: string; count: number; groups: { label: string | null; docs: Doc[] }[] };
 
-export function DocumentsExplorer({
+// Whoever works through the letters one by one comes back from each to the same
+// list: same filters, same order, same open sections, at the letter they left.
+// Kept per tab and per Patient (sessionStorage), so a new visit starts fresh.
+type SavedView = {
+  q?: string; type?: string; corr?: string; range?: RangeKey; sortBy?: SortKey; oldestFirst?: boolean;
+  status?: StatusKey; toggled?: Record<string, boolean>; openFolder?: string | null; last?: string | null;
+};
+// read once per visit of the list: what the list writes while it is open must not feed back into it
+const savedViews = new Map<string, string | null>();
+const noStore = () => () => {};
+function readSavedView(key: string): string | null {
+  if (!savedViews.has(key)) {
+    try { savedViews.set(key, sessionStorage.getItem(key)); } catch { savedViews.set(key, null); }
+  }
+  return savedViews.get(key) ?? null;
+}
+function parseSavedView(raw: string | null | undefined): SavedView {
+  try { return (raw && JSON.parse(raw)) || {}; } catch { return {}; }
+}
+
+export function DocumentsExplorer(props: { patientId: string; initialDocuments: Doc[] }) {
+  const viewKey = `docs-view:${props.patientId}`;
+  // undefined while the server's HTML is being hydrated: the server cannot know the tab's memory
+  const raw = useSyncExternalStore(noStore, () => readSavedView(viewKey), () => undefined);
+  useEffect(() => () => { savedViews.delete(viewKey); }, [viewKey]);
+  return <Explorer key={raw ? "restored" : "fresh"} {...props} viewKey={viewKey} saved={parseSavedView(raw)} canSave={raw !== undefined} />;
+}
+
+function Explorer({
   patientId,
   initialDocuments,
+  viewKey,
+  saved,
+  canSave,
 }: {
   patientId: string;
   initialDocuments: Doc[];
+  viewKey: string;
+  saved: SavedView;
+  canSave: boolean;
 }) {
   const t = useTranslations("DocumentsPage");
   const tc = useTranslations("DocDetail");  // class_* labels live with the detail page
@@ -287,24 +323,50 @@ export function DocumentsExplorer({
   const [all, setAll] = useState<Doc[]>(initialDocuments);
   const [hits, setHits] = useState<Doc[] | null>(null);
   const docs = hits ?? all;
-  const [q, setQ] = useState("");
-  const [type, setType] = useState("");
-  const [corr, setCorr] = useState("");
-  const [range, setRange] = useState<RangeKey>("all");
-  const [sortBy, setSortBy] = useState<SortKey>("doc");
+  const [q, setQ] = useState(saved.q ?? "");
+  const [type, setType] = useState(saved.type ?? "");
+  const [corr, setCorr] = useState(saved.corr ?? "");
+  const [range, setRange] = useState<RangeKey>(saved.range ?? "all");
+  const [sortBy, setSortBy] = useState<SortKey>(saved.sortBy ?? "doc");
   // newest first unless the viewer turns the list around
-  const [oldestFirst, setOldestFirst] = useState(false);
-  const [status, setStatus] = useState<StatusKey>("all");
+  const [oldestFirst, setOldestFirst] = useState(Boolean(saved.oldestFirst));
+  const [status, setStatus] = useState<StatusKey>(saved.status ?? "all");
   // sections the viewer opened or folded by hand; the rest follow the default
-  const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [toggled, setToggled] = useState<Record<string, boolean>>(saved.toggled ?? {});
   // by Correspondent the list is folders: one is opened at a time
-  const [openFolder, setOpenFolder] = useState<string | null>(null);
+  const [openFolder, setOpenFolder] = useState<string | null>(saved.openFolder ?? null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const sel: Selection = {
     has: (id) => picked.has(id),
     toggle: (id) => setPicked((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; }),
   };
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const returnTo = saved.last ?? null;
+  useEffect(() => {
+    if (!canSave) return;
+    try {
+      const last = parseSavedView(sessionStorage.getItem(viewKey)).last ?? null;
+      sessionStorage.setItem(viewKey, JSON.stringify({ q, type, corr, range, sortBy, oldestFirst, status, toggled, openFolder, last }));
+    } catch {}
+  }, [canSave, viewKey, q, type, corr, range, sortBy, oldestFirst, status, toggled, openFolder]);
+  const rememberDocument = (e: React.MouseEvent) => {
+    const id = (e.target as HTMLElement).closest<HTMLElement>("[data-doc-id]")?.dataset.docId;
+    if (!id) return;
+    try {
+      sessionStorage.setItem(viewKey, JSON.stringify({ ...parseSavedView(sessionStorage.getItem(viewKey)), last: id }));
+    } catch {}
+  };
+  // once the restored list is on the page, bring the letter back into view and mark it briefly
+  useEffect(() => {
+    if (!returnTo) return;
+    const row = document.querySelector<HTMLElement>(`[data-doc-id="${CSS.escape(returnTo)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.setAttribute("data-returned", "");
+    const timer = setTimeout(() => row.removeAttribute("data-returned"), 2500);
+    return () => clearTimeout(timer);
+  }, [returnTo]);
   // loaded after the list: it waits on the model's grouping, the list must not
   const [novelty, setNovelty] = useState<Record<string, Novelty> | null>(null);
   useEffect(() => {
@@ -633,7 +695,7 @@ export function DocumentsExplorer({
                   <Folder className="size-5 text-muted-foreground" />
                   <span className="line-clamp-2 text-sm font-semibold">{s.label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {t("sectionCount", { count: s.count })}{latest && ` · ${t("folderLatest", { date: formatDate(latest) })}`}
+                    {t("sectionCount", { count: s.count })}{latest && ` · ${t("folderLatest", { date: formatDate(latest, locale) })}`}
                   </span>
                   {toReview > 0 && (
                     <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{t("folderReview", { count: toReview })}</span>
@@ -653,7 +715,7 @@ export function DocumentsExplorer({
           </button>
         )}
         {/* the month tables scroll sideways together on a phone, not each on its own */}
-        <div className={view === "table" ? "-mx-1 overflow-x-auto px-1" : ""}>
+        <div className={view === "table" ? "-mx-1 overflow-x-auto px-1" : ""} onClickCapture={rememberDocument}>
         <div className={`space-y-4 ${view === "table" ? "min-w-[44rem] md:min-w-[64rem]" : ""}`}>
           {shown.map((section, i) => (
             <section key={section.key} id={`docs-section-${i}`} className="scroll-mt-20 space-y-3">
@@ -695,7 +757,7 @@ export function DocumentsExplorer({
                   ins?.recommendations && t("countRecommendations", { count: ins.recommendations }),
                 ].filter(Boolean);
                 return (
-            <div key={doc.id} className={`overflow-hidden rounded-xl border border-l-4 bg-card ${colorOf(doc).border}`}>
+            <div key={doc.id} data-doc-id={doc.id} className={`overflow-hidden rounded-xl border border-l-4 bg-card data-[returned]:ring-2 data-[returned]:ring-primary ${colorOf(doc).border}`}>
              <div className="flex items-stretch">
               {/* On a phone one tap opens the document; download and favourite live there */}
               <div
@@ -708,7 +770,7 @@ export function DocumentsExplorer({
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold" title={issuer || undefined}>{correspondentOf(doc) || t("unknownCorrespondent")}</p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {[docTitle(doc, t, tc), doc.issued_date ? formatDate(doc.issued_date) : t("noDate")].join(" · ")}
+                      {[docTitle(doc, t, tc), doc.issued_date ? formatDate(doc.issued_date, locale) : t("noDate")].join(" · ")}
                     </p>
                   </div>
                   {!isMobile && (
@@ -745,7 +807,7 @@ export function DocumentsExplorer({
 
                   <div className="hidden text-xs text-muted-foreground/70 truncate lg:block">
                     {doc.file_name && `${doc.file_name} · `}
-                    {t("added", { date: formatDate(doc.created_at) })}
+                    {t("added", { date: formatDate(doc.created_at, locale) })}
                   </div>
                 </div>
               </div>
@@ -957,6 +1019,7 @@ function DocTable({ docs, patientId, novelty, colorOf, title, sel }: {
   docs: Doc[]; patientId: string; novelty: Record<string, Novelty> | null;
   colorOf: (d: Doc) => CorrespondentColor; title: (d: Doc) => string; sel: Selection;
 }) {
+  const locale = useLocale();
   const router = useRouter();
   const t = useTranslations("DocumentsPage");
   return (
@@ -989,11 +1052,12 @@ function DocTable({ docs, patientId, novelty, colorOf, title, sel }: {
           {docs.map((d) => (
             <tr
               key={d.id}
+              data-doc-id={d.id}
               onClick={() => router.push(`/patients/${patientId}/documents/${d.id}`)}
-              className="cursor-pointer border-b transition-colors last:border-0 hover:bg-primary/5"
+              className="cursor-pointer border-b transition-colors last:border-0 hover:bg-primary/5 data-[returned]:bg-primary/10"
             >
               <td className="py-2 pl-3" onClick={(e) => e.stopPropagation()}><Pick doc={d} sel={sel} className="block" /></td>
-              <td className="whitespace-nowrap px-3 py-2">{d.issued_date ? formatDate(d.issued_date) : "—"}</td>
+              <td className="whitespace-nowrap px-3 py-2">{d.issued_date ? formatDate(d.issued_date, locale) : "—"}</td>
               <td className="px-3 py-2">
                 <span className="flex min-w-0 items-center gap-2" title={correspondentOf(d) || undefined}>
                   <span className={`size-2.5 shrink-0 rounded-full ${colorOf(d).dot}`} />
@@ -1029,10 +1093,11 @@ function DocGrid({ docs, patientId, novelty, colorOf, title, sel }: {
   docs: Doc[]; patientId: string; novelty: Record<string, Novelty> | null;
   colorOf: (d: Doc) => CorrespondentColor; title: (d: Doc) => string; sel: Selection;
 }) {
+  const locale = useLocale();
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       {docs.map((d) => (
-        <div key={d.id} className={`relative flex flex-col overflow-hidden rounded-xl border border-t-4 bg-card hover:shadow-md ${colorOf(d).top}`}>
+        <div key={d.id} data-doc-id={d.id} className={`relative flex flex-col overflow-hidden rounded-xl border border-t-4 bg-card hover:shadow-md data-[returned]:ring-2 data-[returned]:ring-primary ${colorOf(d).top}`}>
         <Pick doc={d} sel={sel} className="absolute left-2 top-2 z-[1] rounded shadow" />
         <Link href={`/patients/${patientId}/documents/${d.id}`} className="block flex-1">
           {preview(d) ? (
@@ -1046,7 +1111,7 @@ function DocGrid({ docs, patientId, novelty, colorOf, title, sel }: {
           <div className="space-y-1 p-2">
             <p className="truncate text-sm font-semibold">{correspondentOf(d) || title(d)}</p>
             <p className="truncate text-xs text-muted-foreground">
-              {[correspondentOf(d) && title(d), d.issued_date && formatDate(d.issued_date)].filter(Boolean).join(" · ")}
+              {[correspondentOf(d) && title(d), d.issued_date && formatDate(d.issued_date, locale)].filter(Boolean).join(" · ")}
             </p>
             <NoveltyLine n={novelty === null ? null : novelty[d.id]} />
           </div>

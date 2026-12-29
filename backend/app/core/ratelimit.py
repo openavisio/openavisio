@@ -23,11 +23,14 @@ logger = logging.getLogger(__name__)
 
 
 def client_ip(request: Request) -> str:
-    """The caller's IP. Caddy sits in front and sets X-Forwarded-For."""
-    fwd = request.headers.get("x-forwarded-for", "")
-    if fwd:
-        # left-most entry is the original client; the rest are proxies
-        return fwd.split(",")[0].strip()
+    """The caller's IP, from the X-Real-IP that Caddy sets on every request.
+
+    Never X-Forwarded-For: a visitor may send one, proxies only append to it, and
+    whoever picks its first entry picks their own rate-limit budget.
+    """
+    real = request.headers.get("x-real-ip", "").strip()
+    if real:
+        return real
     return request.client.host if request.client else "unknown"
 
 

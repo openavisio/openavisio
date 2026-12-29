@@ -23,7 +23,7 @@ export default auth(async function middleware(req) {
       const apiUrl = process.env.API_URL || "http://localhost:8000";
       const res = await fetch(`${apiUrl}/api/organization/status`, {
         cache: "no-store",
-        headers: { "X-Forwarded-For": req.headers.get("x-forwarded-for") ?? "" },
+        headers: { "X-Real-IP": req.headers.get("x-real-ip") ?? "" },
       });
       if (res.ok) {
         const { initialized } = await res.json();
@@ -40,7 +40,9 @@ export default auth(async function middleware(req) {
   const sessionError = req.auth?.error;
   if (!isPublicPath && (!req.auth || sessionError === "RefreshTokenExpired")) {
     const loginUrl = new URL("/login", req.url);
-    if (sessionError === "RefreshTokenExpired") {
+    if (process.env.DEMO_MODE === "true" && pathname === "/" && !req.nextUrl.searchParams.has("opened")) {
+      loginUrl.searchParams.set("demo", "1");
+    } else if (sessionError === "RefreshTokenExpired") {
       loginUrl.searchParams.set("error", "SessionExpired");
     } else {
       loginUrl.searchParams.set("callbackUrl", pathname + req.nextUrl.search);

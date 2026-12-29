@@ -175,6 +175,33 @@ if [[ "$DOMAIN_VAL" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || [ "$DOMAIN_VAL" = 
 else
   SCHEME="https"
 fi
+
+# Who terminates TLS. An IP address or localhost gets no certificate, so there is nothing to ask.
+SITE_ADDRESS_VAL=$(get_env SITE_ADDRESS)
+if [ -z "$SITE_ADDRESS_VAL" ] || $FORCE; then
+  # ${DOMAIN} stays literal: compose fills it in, so a later change of DOMAIN is enough.
+  SITE_ADDRESS_VAL='http://${DOMAIN}'
+  TRUSTED_PROXIES_VAL="private_ranges"
+  if [ "$SCHEME" = "https" ]; then
+    echo "  Who handles HTTPS for ${DOMAIN_VAL}?"
+    echo ""
+    echo "    1. proxy        — a reverse proxy in front of this machine (Nginx Proxy Manager or"
+    echo "                      similar) has the certificate and forwards to port 80 here."
+    echo ""
+    echo "    2. letsencrypt  — nothing in front: Caddy gets a Let's Encrypt certificate itself."
+    echo "                      The domain must point here, ports 80 and 443 open to the internet."
+    echo ""
+    TLS_MODE=$(ask_choice TLS_MODE "Your choice:" "proxy" "letsencrypt")
+    if [ "$TLS_MODE" = "letsencrypt" ]; then
+      SITE_ADDRESS_VAL='${DOMAIN}'
+      # no proxy in front, so nobody's X-Forwarded-For is to be believed
+      TRUSTED_PROXIES_VAL="127.0.0.1/32"
+    fi
+  fi
+  set_env SITE_ADDRESS "$SITE_ADDRESS_VAL"
+  set_env TRUSTED_PROXIES "$TRUSTED_PROXIES_VAL"
+fi
+
 set_env NEXTAUTH_URL "${SCHEME}://${DOMAIN_VAL}"
 set_env API_URL "http://backend:8000"
 set_env CORS_ORIGINS "${SCHEME}://${DOMAIN_VAL}"

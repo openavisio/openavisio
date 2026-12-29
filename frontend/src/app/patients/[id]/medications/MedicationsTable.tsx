@@ -29,18 +29,18 @@ export function MedicationsTable({ medications }: { medications: Medication[] })
           const open = revealed === m.id;
           return (
             <div key={m.id} className={`overflow-hidden rounded-xl border bg-card ${m.is_active ? "" : "opacity-60"}`}>
-              <div className="p-4" onClick={() => setRevealed(open ? null : m.id)}>
-                <div className="flex items-start justify-between gap-2">
+              <button type="button" aria-expanded={open} className="block w-full p-4 text-left" onClick={() => setRevealed(open ? null : m.id)}>
+                <span className="flex items-start justify-between gap-2">
                   <span className="min-w-0 truncate text-sm font-medium">{m.medication_display}{m.ingredient && <span className="font-normal text-muted-foreground"> ({m.ingredient})</span>}</span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${m.is_active ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300" : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400"}`}>
                     {m.is_active ? t("Active") : t("Ended")}
                   </span>
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
+                </span>
+                <span className="mt-1 block text-xs text-muted-foreground">
                   {formatDose(m) && <>{formatDose(m)} · </>}
                   {period(m, locale, t)}
-                </div>
-              </div>
+                </span>
+              </button>
               {open && <MedicationActions med={m} iconBar />}
             </div>
           );

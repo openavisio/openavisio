@@ -1,3 +1,4 @@
+import { DemoAnalytics } from "@/components/DemoAnalytics";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
@@ -71,9 +72,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       {/* ADR 053: the error page offers a report to the operator; only a hosted Deployment has one to name */}
       <body className="h-full bg-background text-foreground antialiased"
         data-support={process.env.HOSTED_SETUP === "true" ? "info@openavisio.app" : undefined}>
-        {umamiUrl && umamiId && (
+        {umamiUrl && umamiId && (demoBanner ? (
+          <DemoAnalytics src={`${umamiUrl}/script.js`} id={umamiId} />
+        ) : (
           <script defer src={`${umamiUrl}/script.js`} data-website-id={umamiId} />
-        )}
+        ))}
         {previewBanner && (
         <div className="w-full bg-amber-50 border-b border-amber-200 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200 text-center text-xs py-1.5 px-4 font-medium pt-[max(0.375rem,env(safe-area-inset-top))]">
           {t("banner")}
@@ -91,7 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <NextIntlClientProvider messages={messages}>
               <InsecureNotice />
               {children}
-              {umamiUrl && umamiId && <UmamiNotice />}
+              {umamiUrl && umamiId && <UmamiNotice demo={demoBanner} />}
             </NextIntlClientProvider>
           </HighContrastProvider>
         </ThemeProvider>

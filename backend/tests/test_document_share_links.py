@@ -275,7 +275,7 @@ async def test_access_is_audited_and_debounced(client: AsyncClient, db: AsyncSes
     token = _token_of((await client.post(f"/api/patients/{patient.id}/share-links",
                                          json={"document_ids": [str(doc.id)], "expiry_days": 30}, headers=h)).json()["url"])
 
-    hdrs = {"X-Forwarded-For": "203.0.113.9", "User-Agent": "DrBrowser/1.0"}
+    hdrs = {"X-Real-IP": "203.0.113.9", "X-Forwarded-For": "6.6.6.6", "User-Agent": "DrBrowser/1.0"}
     await client.get(f"/api/public/document-shares/{token}", headers=hdrs)
     await client.get(f"/api/public/document-shares/{token}", headers=hdrs)  # within debounce window
 

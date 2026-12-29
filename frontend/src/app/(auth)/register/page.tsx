@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import Image from "next/image";
+import { BrandWordmark } from "@/components/BrandWordmark";
 import { getTranslations } from "next-intl/server";
 import { RegisterForm } from "./RegisterForm";
 import { backendFetch } from "@/lib/backend";
@@ -61,7 +61,7 @@ export default async function RegisterPage({
       <div className="w-full max-w-md">
         <div className="bg-card rounded-xl shadow-lg p-8 space-y-6">
           <div className="text-center">
-            <Image src="/logo.png" alt="OpenAvisio" width={80} height={80} className="mx-auto mb-3" />
+            <BrandWordmark />
             <p className="text-muted-foreground">{t("CreateAccount")}</p>
           </div>
           <Suspense fallback={<div className="text-center text-sm text-muted-foreground">…</div>}>

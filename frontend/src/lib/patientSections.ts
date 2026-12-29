@@ -14,7 +14,6 @@ import {
   ClipboardPen,
   Zap,
   Sprout,
-  LayoutDashboard,
   Sun,
   Stethoscope,
   FolderOpen,
@@ -43,12 +42,18 @@ export const PATIENT_SECTIONS: { key: string; segment: string; Icon: LucideIcon;
   { key: "Calendar", segment: "calendar", Icon: Calendar, tint: "bg-teal-500/10 text-teal-600 dark:text-teal-400" },
 ];
 
-// The sidebar folds the sections into a few groups so the menu stays short:
-// a coloured group row, grey sections beneath it. `key` maps to the `Nav`
-// message namespace. Every section belongs to exactly one group.
+// The menus fold the sections into three groups, each answering one question:
+// what happens day to day, how is the patient's health, where is the paper.
+// Paper that comes in (documents, forms, receipts, notices) is "Paperwork";
+// what was read out of it is "Medical". A coloured group row, grey sections
+// beneath it, in the order given here. `key` maps to the `Nav` message
+// namespace. A section in no group (the dashboard) is a row of its own.
 export const PATIENT_SECTION_GROUPS: { key: string; Icon: LucideIcon; color: string; segments: string[] }[] = [
-  { key: "GroupOverview", Icon: LayoutDashboard, color: "text-blue-600 dark:text-blue-400", segments: ["dashboard", "calendar", "emergency-plan", "incidents"] },
-  { key: "GroupEveryday", Icon: Sun, color: "text-amber-600 dark:text-amber-400", segments: ["care-notes", "carer-updates", "development"] },
-  { key: "GroupMedical", Icon: Stethoscope, color: "text-emerald-600 dark:text-emerald-400", segments: ["documents", "medications", "conditions", "measurements", "lab-results"] },
-  { key: "GroupPaperwork", Icon: FolderOpen, color: "text-indigo-600 dark:text-indigo-400", segments: ["intake-forms", "expenses", "einstufung"] },
+  { key: "GroupEveryday", Icon: Sun, color: "text-amber-600 dark:text-amber-400", segments: ["calendar", "care-notes", "carer-updates", "incidents", "development"] },
+  { key: "GroupMedical", Icon: Stethoscope, color: "text-emerald-600 dark:text-emerald-400", segments: ["conditions", "medications", "measurements", "lab-results", "emergency-plan"] },
+  { key: "GroupPaperwork", Icon: FolderOpen, color: "text-indigo-600 dark:text-indigo-400", segments: ["documents", "intake-forms", "expenses", "einstufung"] },
 ];
+
+const grouped = new Set(PATIENT_SECTION_GROUPS.flatMap((g) => g.segments));
+export const UNGROUPED_PATIENT_SECTIONS = PATIENT_SECTIONS.filter((s) => !grouped.has(s.segment));
+export const sectionOf = (segment: string) => PATIENT_SECTIONS.find((s) => s.segment === segment)!;

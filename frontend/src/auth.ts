@@ -1,7 +1,7 @@
 import NextAuth, { CredentialsSignin, type DefaultSession } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { verifyChallengeFromCookieHeader } from "@/lib/passkey-challenge";
-import { forwardedFor } from "@/lib/forwarded";
+import { visitorIp } from "@/lib/forwarded";
 import { cookies } from "next/headers";
 
 declare module "next-auth" {
@@ -46,7 +46,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const jar = await cookies();
         const res = await fetch(`${API}/api/auth/login`, {
           method: "POST",
-          headers: { ...(await forwardedFor()), "Content-Type": "application/json" },
+          headers: { ...(await visitorIp()), "Content-Type": "application/json" },
           body: JSON.stringify({
             email: credentials.email,
             password: credentials.password,
@@ -100,7 +100,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const res = await fetch(`${API}/api/auth/passkey/authenticate/complete`, {
           method: "POST",
-          headers: { ...(await forwardedFor()), "Content-Type": "application/json" },
+          headers: { ...(await visitorIp()), "Content-Type": "application/json" },
           body: JSON.stringify({ credential: assertion, expected_challenge: challenge }),
         });
         if (!res.ok) return null;
@@ -141,7 +141,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       try {
         const res = await fetch(`${API}/api/auth/refresh`, {
           method: "POST",
-          headers: { ...(await forwardedFor()), "Content-Type": "application/json" },
+          headers: { ...(await visitorIp()), "Content-Type": "application/json" },
           body: JSON.stringify({ refresh_token: token.refreshToken }),
         });
         if (res.ok) {

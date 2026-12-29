@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.database import get_db
 from app.core.encryption import decrypt_document, encrypt_document
-from app.core.ratelimit import enforce
+from app.core.ratelimit import client_ip, enforce
 from app.core.storage import get_storage
 from app.deps import get_current_user
 from app.models.audit import AuditLog
@@ -70,13 +70,6 @@ def _audit(db: AsyncSession, user: User, action: str, link_id, changes: dict | N
         action=action,
         changes=changes,
     ))
-
-
-def _client_ip(request: Request) -> str | None:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else None
 
 
 async def _link_documents(link_id: uuid.UUID, db: AsyncSession) -> list[DocumentReference]:
@@ -356,7 +349,7 @@ async def public_view_share(token: str, request: Request, response: Response, db
 
     org = (await db.execute(select(Organization))).scalar_one_or_none()
 
-    await log_share_access(db, link.id, None, "open", _client_ip(request), request.headers.get("user-agent"))
+    await log_share_access(db, link.id, None, "open", client_ip(request), request.headers.get("user-agent"))
     await db.commit()
 
     # extraction_json is ciphertext at rest (ADR-031) — decrypt for the public view
@@ -411,7 +404,7 @@ async def public_download_share_handout(
     data = decrypt_document(frozen.pdf, frozen.encrypted_dek, await get_patient_kek(db, frozen.patient_id))
 
     event = "handout_download" if download else "handout_view"
-    await log_share_access(db, link.id, None, event, _client_ip(request), request.headers.get("user-agent"))
+    await log_share_access(db, link.id, None, event, client_ip(request), request.headers.get("user-agent"))
     await db.commit()
 
     disposition = "attachment" if download else "inline"
@@ -451,7 +444,7 @@ async def public_download_share_file(
     data = decrypt_document(data, row.encrypted_dek, kek)
 
     event = "download" if download else "view"
-    await log_share_access(db, link.id, document_id, event, _client_ip(request), request.headers.get("user-agent"))
+    await log_share_access(db, link.id, document_id, event, client_ip(request), request.headers.get("user-agent"))
     await db.commit()
 
     disposition = "attachment" if download else "inline"

@@ -105,6 +105,7 @@ export function ChatOverlay({ patientId, notice }: { patientId: string; notice: 
   if (!open) {
     return (
       <button
+        data-demo-action="chat-open"
         onClick={() => setOpen(true)}
         aria-label={t("Title")}
         // above the MobileTabBar on mobile (ADR 030), bottom-right on desktop
@@ -216,7 +217,7 @@ export function ChatOverlay({ patientId, notice }: { patientId: string; notice: 
       </div>
 
       <form
-        onSubmit={(e) => { e.preventDefault(); send(input.trim()); }}
+        onSubmit={(e) => { e.preventDefault(); void send(input.trim()); }}
         className="flex gap-2 border-t px-3 pt-3"
       >
         <input

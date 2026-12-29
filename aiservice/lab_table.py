@@ -106,14 +106,83 @@ def _column_roles(header: list[dict]) -> dict | None:
     return {"name": 0, "value": val, "ref": ref, "unit": unit}
 
 
+# The OCR does not always see a table. On 2026-12-12 it gave a report of 47 values
+# as two small tables and 43 results in lines: the name, then "value reference
+# unit", then the method code. A result line is a number, a reference (a range or a
+# bound) and a unit; the method code ("E/DUR", "S/ECLIA 1)") may follow on the line.
+_NUM = r"\d+(?:[.,]\d+)?"
+_RESULT_LINE = re.compile(
+    rf"^\s*((?:[<>≤≥]\s*)?{_NUM})\s+((?:[<>≤≥]\s*)?{_NUM}(?:\s*[-–]\s*{_NUM})?)\s+(\S{{1,14}})"
+    r"(?:\s+[A-Z]{1,3}(?:/[A-Za-z]{1,8})?)?(?:\s+\d\))?\s*$"
+)
+# what a result line looks like before we know whether we can read it: starts
+# with a number and holds a second one
+_RESULT_SHAPED = re.compile(rf"^\s*(?:[<>≤≥]\s*)?{_NUM}\s+(?:[<>≤≥(]\s*)?{_NUM}")
+_TABLE_BLOCK = re.compile(r"<table.*?</table>", re.S | re.I)
+_HEADING = re.compile(r"^#{2,6}\s+(\S.*)$")  # on stripped lines
+
+
+def _unit_like(unit: str) -> bool:
+    return unit == "%" or (any(c.isalpha() for c in unit) and not unit[0].isdigit())
+
+
+def _name_like(name: str) -> bool:
+    return (
+        bool(name) and len(name) <= 48 and any(c.isalpha() for c in name)
+        and not name[0].isdigit() and not name.startswith(("#", "(", "<", "-"))
+        and "pmid" not in name.lower() and name.lower() not in _SKIP_NAMES
+    )
+
+
+def _line_rows(text: str) -> tuple[list[dict], int]:
+    """Results written in lines, outside any table, and how many more lines look
+    like a result but could not be read."""
+    lines = [ln.strip() for ln in _TABLE_BLOCK.sub("\n", text).splitlines()]
+    rows: list[dict] = []
+    unread = 0
+    panel = None
+    skip = False  # inside a Kumulativbefund: history, never today's values
+    previous = ""  # the last non-empty line
+    for line in lines:
+        if not line:
+            continue
+        heading = _HEADING.match(line)
+        if heading or "kumulativbefund" in line.lower():
+            skip = "kumulativbefund" in line.lower()
+            if heading and not skip and len(heading.group(1)) <= 80:
+                panel = heading.group(1)
+        elif not skip and not _DATE_RE.search(line) and _RESULT_SHAPED.match(line):
+            m = _RESULT_LINE.match(line)
+            name = previous.strip("* ")  # the OCR prints a flagged analyte in bold
+            if name.lower() in _SKIP_NAMES:
+                pass  # a sub-qualifier under a parameter: left out on purpose, not unread
+            elif m and _unit_like(m.group(3)) and _name_like(name):
+                rows.append({
+                    "type": name, "value": m.group(1), "unit": m.group(3),
+                    "reference_range": m.group(2), "panel": panel, "category": "lab",
+                })
+            else:
+                unread += 1
+        previous = line
+    # one such line is an address or a phone number; a report has several
+    return (rows, unread) if len(rows) >= 2 else ([], unread + len(rows))
+
+
+def count_unread_results(text: str) -> int:
+    """Lines that look like a lab result and were not taken over: the reader
+    of the Verify page is told, instead of finding a short list that looks complete."""
+    return _line_rows(text or "")[1]
+
+
 def parse_lab_tables(text: str) -> list[dict]:
-    """Parse lab-result HTML tables in `text` into observation dicts.
+    """Parse the lab results in `text` into observation dicts: HTML tables first,
+    then results written in lines outside them.
 
     Only tables with a recognizable result column are parsed (so a stray table in
     a letter is ignored). Rows without a result value are omitted — never the
     reference range as the value. Returns [] when nothing lab-like is found.
     """
-    if not text or "<table" not in text.lower():
+    if not text:
         return []
     collector = _TableCollector()
     collector.feed(text)
@@ -125,7 +194,9 @@ def parse_lab_tables(text: str) -> list[dict]:
         # often transposed columns — skip the whole table.
         if "kumulativbefund" in " ".join(c["text"].lower() for r in table for c in r):
             continue
-        header = next((r for r in table if any(c["th"] for c in r)), None)
+        # a column header has several <th>; a row whose first cell alone is <th> is a
+        # result with its name marked up as a row header, which the OCR also does
+        header = next((r for r in table if sum(1 for c in r if c["th"]) >= 2), None)
         roles = _column_roles(header) if header else None
         positional = False
         if not roles and header is None and _looks_like_lab_rows(table):
@@ -175,6 +246,11 @@ def parse_lab_tables(text: str) -> list[dict]:
                 "panel": panel,
                 "category": "lab",
             })
+    for row in _line_rows(text)[0]:
+        key = (row["type"].lower(), row["value"])
+        if key not in seen:
+            seen.add(key)
+            out.append(row)
     return out
 
 

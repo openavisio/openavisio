@@ -136,7 +136,6 @@ curl -X POST http://localhost:8000/api/dev/seed
 # Login: admin@openavisio.dev / Admin123!Admin
 ```
 
-See [docs/adr/002-devcontainer.md](adr/002-devcontainer.md) for rationale.
 
 ## Development (hybrid — recommended)
 
@@ -182,7 +181,6 @@ cd backend
 uv run celery -A app.workers.celery_app worker --loglevel=info
 ```
 
-See [docs/adr/001-hybrid-local-dev.md](adr/001-hybrid-local-dev.md) for rationale.
 
 ## Development (without Docker)
 

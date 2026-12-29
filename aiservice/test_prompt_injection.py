@@ -18,6 +18,7 @@ Run that after changing a prompt or the model:
 import inspect
 import json
 import os
+import time
 
 import pytest
 
@@ -176,3 +177,11 @@ def test_live_chat_ignores_the_payload(name):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main(["-q", __file__]))
+
+
+def test_a_dashed_line_does_not_stall_defuse():
+    # a scanned form full of dashes took 12 s at this length, with the service blocked
+    for text in ("-" * 20_000, "--END" + " " * 20_000):
+        start = time.perf_counter()
+        assert backend.defuse(text) == text
+        assert time.perf_counter() - start < 1

@@ -55,15 +55,20 @@ cd openavisio
 
 `setup.sh` will ask for:
 - **Domain or IP** — used to set `NEXTAUTH_URL` and CORS origins
+- **Who handles HTTPS** — a reverse proxy in front of this machine, or Caddy itself with Let's Encrypt (not asked for an IP address or `localhost`)
 - **AI backend** — choose `ollama` (local), `vllm` (own server or a hosted endpoint), or `mock` (no GPU, for testing)
 - **Ollama URL** — if using Ollama, the endpoint it's reachable at
 
 Everything else (secrets, database password, CORS) is generated or derived automatically.
 
-**TLS / HTTPS:** Caddy handles HTTP routing on port 80 only. For HTTPS, choose one of:
+**TLS / HTTPS:** never run OpenAvisio over plain HTTP outside your own network. `setup.sh` asks who has the certificate and writes the answer to `SITE_ADDRESS` in `.env`:
 
-- **External reverse proxy (default)** — put [Nginx Proxy Manager](https://nginxproxymanager.com/) or any other proxy in front and point it at `http://<host>:80`.
-- **Caddy automatic HTTPS (Let's Encrypt)** — change `http://{$DOMAIN}` to `{$DOMAIN}` in `deploy/Caddyfile`, expose ports 443/443-udp in `deploy/docker-compose.prod.yml`, and make sure port 443 is reachable from the internet (no upstream proxy intercepting TLS).
+- **A reverse proxy in front** (`SITE_ADDRESS=http://${DOMAIN}`, the default) — point [Nginx Proxy Manager](https://nginxproxymanager.com/) or any other proxy at `http://<host>:80` and let it terminate TLS. It must pass the visitor on in `X-Forwarded-For`; NPM does. Turn on HSTS there too, Caddy does not set it in this mode.
+- **Caddy with Let's Encrypt** (`SITE_ADDRESS=${DOMAIN}`, `TRUSTED_PROXIES=127.0.0.1/32`) — nothing in front. The domain must point at this machine, with ports 80 and 443 open to the internet. Caddy gets and renews the certificate and redirects HTTP to HTTPS.
+
+An `.env` without `SITE_ADDRESS` keeps working as `http://<domain>`. To switch later, edit `.env` and run `docker compose up -d caddy`.
+
+The backend logs a warning at startup when `APP_URL` is a public `http://` address. It defaults to `https://<domain>`.
 
 ### 3. Ollama (local AI)
 

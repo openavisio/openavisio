@@ -1,3 +1,6 @@
+import ipaddress
+from urllib.parse import urlsplit
+
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -102,6 +105,19 @@ class Settings(BaseSettings):
     @property
     def is_dev(self) -> bool:
         return self.environment == "development"
+
+    @property
+    def public_without_https(self) -> bool:
+        """APP_URL is http:// on a host that is neither localhost nor a private address."""
+        url = urlsplit(self.app_url)
+        if self.is_dev or url.scheme != "http" or not url.hostname:
+            return False
+        if url.hostname == "localhost":
+            return False
+        try:
+            return not ipaddress.ip_address(url.hostname).is_private
+        except ValueError:
+            return True  # a name
 
     @model_validator(mode="after")
     def _guard_production(self):

@@ -28,15 +28,17 @@ import {
   ChevronsUpDown,
   User,
   UserRound,
+  MessageCircleWarning,
 } from "lucide-react"
 import Image from "next/image"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import { Fragment, useEffect, useState } from "react"
-import { PATIENT_SECTIONS, PATIENT_SECTION_GROUPS } from "@/lib/patientSections"
+import { PATIENT_SECTION_GROUPS, UNGROUPED_PATIENT_SECTIONS, sectionOf } from "@/lib/patientSections"
 import { getPatient } from "@/lib/api"
 import { useTheme } from "next-themes"
 import { DocumentRunBadge } from "./DocumentRunStatus"
+import { openProblemReport } from "@/components/ReportProblem"
 import { useHighContrast } from "@/components/providers/HighContrastProvider"
 import { signOut } from "next-auth/react"
 import { useTranslations } from "next-intl"
@@ -182,7 +184,7 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
         label: t(g.key),
         Icon: g.Icon,
         color: g.color,
-        pages: PATIENT_SECTIONS.filter((sec) => g.segments.includes(sec.segment)).map((sec) => ({
+        pages: g.segments.map(sectionOf).map((sec) => ({
           href: `/patients/${patientId}/${sec.segment}`,
           label: tp(sec.key),
           Icon: sec.Icon,
@@ -207,11 +209,18 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
       <SidebarHeader>
         <div className="flex items-center gap-3 px-2 py-1.5 group-data-[collapsible=icon]/sidebar:px-0 group-data-[collapsible=icon]/sidebar:justify-center">
           <Image
-            src="/logo.png"
+            src="/logo.svg"
             alt="OpenAvisio"
             width={32}
             height={32}
-            className="h-8 w-auto shrink-0 group-data-[collapsible=icon]/sidebar:h-auto group-data-[collapsible=icon]/sidebar:w-9"
+            className="h-8 w-auto shrink-0 group-data-[collapsible=icon]/sidebar:h-auto group-data-[collapsible=icon]/sidebar:w-9 dark:hidden"
+          />
+          <Image
+            src="/logo-dark.svg"
+            alt="OpenAvisio"
+            width={32}
+            height={32}
+            className="hidden h-8 w-auto shrink-0 group-data-[collapsible=icon]/sidebar:h-auto group-data-[collapsible=icon]/sidebar:w-9 dark:block"
           />
           <div className="grid flex-1 leading-tight group-data-[collapsible=icon]/sidebar:hidden">
             <span className="truncate text-sm font-semibold">{orgName}</span>
@@ -262,6 +271,19 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
+                      {UNGROUPED_PATIENT_SECTIONS.map((sec) => {
+                        const href = `/patients/${patientId}/${sec.segment}`
+                        return (
+                          <SidebarMenuItem key={sec.segment}>
+                            <SidebarMenuButton asChild isActive={pathname.startsWith(href)} tooltip={tp(sec.key)}>
+                              <Link href={href}>
+                                <sec.Icon className={sec.tint.replace(/bg-\S+\s/, "")} />
+                                <span className="truncate group-data-[collapsible=icon]/sidebar:hidden">{tp(sec.key)}</span>
+                              </Link>
+                            </SidebarMenuButton>
+                          </SidebarMenuItem>
+                        )
+                      })}
                       {patientHubs.map(hub)}
                       <li aria-hidden className="py-1">
                         <SidebarSeparator />
@@ -359,6 +381,15 @@ export function AppSidebar({ orgName, userRole, userName, hasGroups, isHousehold
                   >
                     <Contrast className="size-4" />
                     <span>{highContrast ? t("StandardContrast") : t("HighContrast")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-left text-sm hover:bg-accent"
+                    onClick={() => openProblemReport()}
+                  >
+                    <MessageCircleWarning className="size-4" />
+                    <span>{t("ReportProblem")}</span>
                   </button>
                   <button
                     type="button"

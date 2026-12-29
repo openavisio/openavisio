@@ -50,7 +50,7 @@ export function AddMedicationPanel({ patientId, children }: { patientId: string;
 
   function composeDosage(): string | undefined {
     const slots = [morning, noon, evening, night];
-    const hasAny = slots.some((v) => v !== "" && parseFloat(v) !== 0);
+    const hasAny = slots.some((v) => v !== "" && Number.parseFloat(v) !== 0);
     if (!hasAny) return undefined;
     const schedule = slots.map((v) => (v === "" ? "0" : v)).join("-");
     const resolvedUnit = unit === "Other" ? customUnit.trim() : unit;

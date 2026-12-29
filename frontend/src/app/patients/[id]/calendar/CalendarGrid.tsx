@@ -38,7 +38,7 @@ function toDateStr(d: Date): string {
 function formatDateTime(iso: string, allDay: boolean): string {
   if (allDay) return iso.slice(0, 10);
   const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso.slice(0, 10);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
   return `${iso.slice(0, 10)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 }
 
@@ -347,7 +347,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
   return (
     <div>
       {/* Month navigation */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2">
           <button
             onClick={prevMonth}
@@ -367,7 +367,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {/* off by default: the bars are extra ink, and most days you want the events */}
           <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
             <input

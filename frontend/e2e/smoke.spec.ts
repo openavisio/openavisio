@@ -164,6 +164,18 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   await page.getByRole("button", { name: /Alle Absender|All correspondents/ }).click();
   await expect(page.getByRole("columnheader")).toHaveCount(0);
   await grouping.selectOption("month");
+  // Working through the letters oldest first: coming back to the list it is as it was
+  // left, not newest first and folded again. (That it also stands at the letter last
+  // opened is not walked here: the seeded letters have no file to open.)
+  await page.getByTitle(/^(Neueste zuerst|Newest first)$/).click();
+  const oldestFirst = page.getByTitle(/^(Älteste zuerst|Oldest first)$/);
+  await expect(oldestFirst).toHaveAttribute("aria-pressed", "true");
+  await page.locator('a[href$="/expenses"]').first().click();
+  await page.waitForURL(/\/expenses$/);
+  await page.locator('a[href$="/documents"]').first().click();
+  await page.waitForURL(/\/documents$/);
+  await expect(oldestFirst).toHaveAttribute("aria-pressed", "true");
+  await oldestFirst.click();
   // the order turns around and back
   const flip = page.getByRole("button", { name: /^(Reihenfolge umkehren|Reverse order)$/ });
   await flip.click();
@@ -195,10 +207,11 @@ test("login, open a patient, and keep navigating", async ({ page, request }) => 
   const sidebar = page.locator('[data-sidebar="sidebar"]').first();
   await expect(sidebar.locator('a[href$="/carer-updates"]')).toHaveCount(0);
   await sidebar.getByRole("link", { name: /^(Alltag|Everyday)$/ }).click();
-  await page.waitForURL(/\/care-notes$/);
+  await page.waitForURL(/\/calendar$/);
   await expect(sidebar.locator('a[href$="/carer-updates"]')).toBeVisible();
-  await sidebar.getByRole("link", { name: /^(Papierkram|Paperwork)$/ }).click();
-  await page.waitForURL(/\/intake-forms$/);
+  // shut, this hub carries the count of the documents still being read
+  await sidebar.getByRole("link", { name: /^(Unterlagen|Paperwork)/ }).click();
+  await page.waitForURL(/\/documents$/);
   await expect(sidebar.locator('a[href$="/expenses"]')).toBeVisible();
   await expect(sidebar.locator('a[href$="/carer-updates"]')).toHaveCount(0);
 
@@ -300,4 +313,70 @@ test("a page hydrates in dark mode without an error", async ({ page, request }) 
   await expect(page.getByRole("menuitem", { name: /Helles Design|Light mode/ })).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+// A refused clipboard or a dropped connection used to look like success, or like nothing at
+// all: "Copied" over an empty clipboard for an address shown once, a photo spinner without end.
+test("a failed copy and a failed photo upload say so", async ({ page, request }) => {
+  await request.post(`${BACKEND}/api/dev/seed`);
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("denied"));
+  });
+  const said: string[] = [];
+  page.on("dialog", (d) => { said.push(d.message()); void d.accept(); });
+
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill("admin@openavisio.dev");
+  await page.locator('input[type="password"]').fill("Admin123!Admin");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
+
+  await page.route("**/api/patients/*/photo", (r) => r.abort());
+  await page.locator('input[type="file"][accept*="image/webp"]').first().setInputFiles({
+    name: "me.png", mimeType: "image/png", buffer: Buffer.from("x"),
+  });
+  await expect.poll(() => said.length).toBe(1);
+  await expect(page.getByRole("button", { name: /Foto ändern|Change photo/ })).toBeEnabled();
+
+  await page.goto(`${page.url()}/calendar`);
+  await page.getByRole("button", { name: /Kalender-Abo erstellen|Create calendar subscription/ }).click();
+  await page.getByRole("button", { name: /^(Kopieren|Copy)$/ }).click();
+  await expect.poll(() => said.at(-1)).toMatch(/Kopieren hat nicht geklappt|Copying did not work/);
+  await expect(page.getByRole("button", { name: /^(Kopieren|Copy)$/ })).toBeVisible();
+});
+
+test("upload and phone cards work from the keyboard", async ({ page, request }) => {
+  await request.post(`${BACKEND}/api/dev/seed`);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill("admin@openavisio.dev");
+  await page.locator('input[type="password"]').fill("Admin123!Admin");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
+  const patient = page.url();
+
+  await page.goto(`${patient}/documents`);
+  const upload = page.getByRole("button", { name: /Dokument hochladen|Upload a document/ });
+  // again until it answers: the server-rendered button is there before React listens to it
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 1_000 });
+    await upload.press("Enter");
+    await chooser;
+  }).toPass();
+
+  // the seeded Demo Patient has neither, so both are entered through the API
+  const login = await request.post(`${BACKEND}/api/auth/login`, { data: { email: "admin@openavisio.dev", password: "Admin123!Admin" } });
+  const headers = { Authorization: `Bearer ${(await login.json()).access_token}` };
+  const api = `${BACKEND}/api/patients/${patient.split("/").pop()}`;
+  expect((await request.post(`${api}/medications`, { headers, data: { medication_display: "Keyboard Med" } })).status()).toBe(201);
+  expect((await request.post(`${api}/conditions`, { headers, data: { code_display: "Keyboard Condition" } })).status()).toBe(201);
+
+  for (const section of ["medications", "conditions"]) {
+    await page.goto(`${patient}/${section}`);
+    const card = page.locator("main .rounded-xl.border.bg-card button[aria-expanded]:visible").first();
+    await expect(async () => {
+      await card.press("Enter");
+      await expect(card).toHaveAttribute("aria-expanded", "true", { timeout: 1_000 });
+    }).toPass();
+  }
 });

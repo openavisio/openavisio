@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { Link2, Check, Copy, ShieldAlert } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 import { createShareLinkAction } from "../share-link-actions";
 import { ShareLinkMail } from "../ShareLinkMail";
 
@@ -18,7 +19,7 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
   const [error, setError] = useState("");
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
 
   function create() {
     setError("");
@@ -31,13 +32,6 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
         onCreated?.();
       }
     });
-  }
-
-  async function copy() {
-    if (!createdUrl) return;
-    await navigator.clipboard.writeText(createdUrl);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   }
 
   if (createdUrl !== null) {
@@ -55,7 +49,7 @@ export function ShareLinkCreator({ patientId, selected, onCreated, onDone }: {
             onFocus={(e) => e.currentTarget.select()}
           />
           <button
-            onClick={copy}
+            onClick={() => copy(createdUrl)}
             className="flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-3 py-2 text-sm font-medium hover:bg-primary/90"
           >
             {copied ? <Check className="size-4" /> : <Copy className="size-4" />}

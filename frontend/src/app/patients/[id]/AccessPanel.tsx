@@ -5,6 +5,7 @@ import { useEffect, useState, useSyncExternalStore, useTransition } from "react"
 const never = () => () => {};
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useCopy } from "@/hooks/use-copy";
 import { UserPlus, Trash2, ExternalLink, Link2, Copy, Check, Pencil, ChevronDown } from "lucide-react";
 import { grantAccessAction, revokeAccessAction, createCaregiverInviteAction, updateAccessAction, listUserDirectoryAction } from "./access-actions";
 import { formatDate } from "@/lib/utils";
@@ -353,7 +354,7 @@ function InviteForm({ patientId }: { patientId: string }) {
   const [error, setError] = useState("");
   const [inviteUrl, setInviteUrl] = useState("");
   const [regUrl, setRegUrl] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopy();
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -368,10 +369,6 @@ function InviteForm({ patientId }: { patientId: string }) {
         setRegUrl(result.registration_url ? base + result.registration_url : null);
       }
     });
-  }
-
-  function copy(url: string) {
-    navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); });
   }
 
   return (
