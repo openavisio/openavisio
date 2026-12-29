@@ -1,4 +1,5 @@
 import { DemoAnalytics } from "@/components/DemoAnalytics";
+import { publicDemoMeasurement } from "@/lib/demoMeasurement";
 import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
@@ -61,22 +62,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // the public demo refuses every write but the sample and the chat (backend app/demo.py)
   const demoBanner = process.env.DEMO_MODE === "true";
 
-  // Opt-in, per instance: self-hosted, cookieless Umami. Unset (the default)
-  // means no analytics at all — that is the product's promise; only our own
-  // demo/website instances set these.
-  const umamiUrl = process.env.UMAMI_URL;
-  const umamiId = process.env.UMAMI_WEBSITE_ID;
+  const measurement = publicDemoMeasurement();
 
   return (
     <html lang={locale} suppressHydrationWarning className={`h-full ${atkinson.variable}`}>
       {/* ADR 053: the error page offers a report to the operator; only a hosted Deployment has one to name */}
       <body className="h-full bg-background text-foreground antialiased"
         data-support={process.env.HOSTED_SETUP === "true" ? "info@openavisio.app" : undefined}>
-        {umamiUrl && umamiId && (demoBanner ? (
-          <DemoAnalytics src={`${umamiUrl}/script.js`} id={umamiId} />
-        ) : (
-          <script defer src={`${umamiUrl}/script.js`} data-website-id={umamiId} />
-        ))}
+        {measurement && <DemoAnalytics src={`${measurement.url}/script.js`} id={measurement.id} />}
         {previewBanner && (
         <div className="w-full bg-amber-50 border-b border-amber-200 text-amber-900 dark:bg-amber-950 dark:border-amber-800 dark:text-amber-200 text-center text-xs py-1.5 px-4 font-medium pt-[max(0.375rem,env(safe-area-inset-top))]">
           {t("banner")}
@@ -94,7 +87,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <NextIntlClientProvider messages={messages}>
               <InsecureNotice />
               {children}
-              {umamiUrl && umamiId && <UmamiNotice demo={demoBanner} />}
+              {measurement && <UmamiNotice demo />}
             </NextIntlClientProvider>
           </HighContrastProvider>
         </ThemeProvider>

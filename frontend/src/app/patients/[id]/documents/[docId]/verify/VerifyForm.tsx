@@ -153,6 +153,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
           decision: hasDeadline && decisionSelected ? editedDecision : null,
           birth_date: extractionJson.birth_date && birthDateSelected && editedBirthDate ? editedBirthDate : null,
         });
+        window.dispatchEvent(new Event("oa:confirmed"));
         // push re-fetches the (dynamic) list route; a following refresh() would
         // keep the transition pending and hang the "Saving…" button.
         router.push(`/patients/${patientId}/documents`);
@@ -536,6 +537,7 @@ export function VerifyForm({ docId, patientId, extractionJson, contentType, extr
 
       <div className="flex items-center gap-4 pt-2">
         <button
+          data-guide="confirm"
           onClick={handleSubmit}
           disabled={isPending}
           className="px-5 py-2 bg-primary text-primary-foreground rounded-lg text-sm font-medium hover:bg-primary/90 disabled:opacity-50 transition-colors"

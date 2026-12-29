@@ -229,6 +229,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
           await updateCalendarEvent(selected.id, body);
         }
         closeDrawer();
+        window.dispatchEvent(new Event("oa:record-changed"));
         refetch();
       } catch {
         setMutError(tCommon("SaveError"));
@@ -258,6 +259,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
           ...(detail.description ? { description: detail.description } : {}),
         });
         setEventDetail({ ...detail, status: next });
+        window.dispatchEvent(new Event("oa:record-changed"));
         refetch();
       } catch {
         setMutError(tCommon("SaveError"));
@@ -271,6 +273,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
     startTransition(async () => {
       try {
         await deleteCalendarEvent(selected.id);
+        window.dispatchEvent(new Event("oa:record-changed"));
         setItems((prev) => prev.filter((i) => i.id !== selected.id));
         closeDrawer();
       } catch {
@@ -380,6 +383,7 @@ export function CalendarGrid({ patientId, initialMonth }: { patientId: string; i
           </label>
 
           <button
+            data-guide="calendar"
             onClick={() => openCreate(todayStr)}
             className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
           >

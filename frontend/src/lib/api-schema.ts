@@ -324,6 +324,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/patients/{patient_id}/getting-started": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Getting Started */
+        get: operations["get_getting_started_api_patients__patient_id__getting_started_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/patients/{patient_id}/erase": {
         parameters: {
             query?: never;
@@ -4511,6 +4528,30 @@ export interface components {
             /** Birth Date */
             birth_date?: string | null;
         };
+        /** GettingStarted */
+        GettingStarted: {
+            /**
+             * Account
+             * Format: uuid
+             */
+            account: string;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Assistant */
+            assistant: boolean;
+            /** Reminders */
+            reminders: boolean;
+            /** Uploaded */
+            uploaded: boolean;
+            /** Reviewed */
+            reviewed: boolean;
+            /** Asked */
+            asked: boolean;
+            /** Scheduled */
+            scheduled: boolean;
+            /** Review Id */
+            review_id: string | null;
+        };
         /** GrantAccessRequest */
         GrantAccessRequest: {
             /**
@@ -6986,6 +7027,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PatientDto"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_getting_started_api_patients__patient_id__getting_started_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                patient_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GettingStarted"];
                 };
             };
             /** @description Validation Error */

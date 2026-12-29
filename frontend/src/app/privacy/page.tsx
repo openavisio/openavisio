@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { getOrganization } from "@/lib/api";
 import { OperatorDetails, type Operator } from "@/components/OperatorDetails";
 import { UmamiOptOut } from "@/components/UmamiNotice";
+import { publicDemoMeasurement } from "@/lib/demoMeasurement";
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +91,7 @@ export default async function PrivacyPage() {
         </section>
 
         <section className="space-y-3">
-          {process.env.UMAMI_URL && (
+          {publicDemoMeasurement() && (
             <>
               <h2 className="text-lg font-semibold">Reichweitenmessung (Umami)</h2>
               <p>

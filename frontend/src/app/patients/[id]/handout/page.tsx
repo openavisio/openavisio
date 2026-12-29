@@ -27,7 +27,7 @@ export default async function HandoutPage({ params, searchParams }: {
 
   return (
     <AppLayout>
-      <nav className="mb-4 flex flex-wrap gap-2">
+      <nav data-guide="handout" tabIndex={-1} className="mb-4 flex flex-wrap gap-2">
         {VARIANTS.map((x) => (
           <Link key={x} href={`/patients/${id}/handout?v=${x}`} aria-current={x === variant ? "page" : undefined}
             className={`rounded-full border px-3 py-1 text-sm ${x === variant ? "bg-primary text-primary-foreground" : "hover:bg-accent"}`}>

@@ -380,3 +380,49 @@ test("upload and phone cards work from the keyboard", async ({ page, request }) 
     }).toPass();
   }
 });
+
+// Tests use the same local-only seed and login as the smoke suite. Never create
+// or modify clinical data. CI has no worker, so earlier uploads stay pending.
+// Model both the checklist and the document queue of a fresh record.
+test("optional first steps can be deferred, resumed and turned off", async ({ page, request }) => {
+  await request.post(`${BACKEND}/api/dev/seed`);
+  let editable = true;
+  await page.route("**/api/patients/*/documents/run*", route => route.fulfill({ json: {
+    started_at: null, total: 0, in_progress: 0, done: 0, failed: 0, to_review: 0,
+  }}));
+  await page.route("**/api/patients/*/getting-started", route => route.fulfill({ json: {
+    account: "00000000-0000-4000-8000-000000000001", can_edit: editable, assistant: true,
+    reminders: false, uploaded: false, reviewed: false, asked: false, scheduled: false, review_id: null,
+  }}));
+  await page.goto("/login");
+  await page.locator('input[type="email"]').fill("admin@openavisio.dev");
+  await page.locator('input[type="password"]').fill("Admin123!Admin");
+  await page.locator('button[type="submit"]').click();
+  await expect(page).toHaveURL(/\/patients\/[0-9a-f-]{36}$/);
+  const guide = page.getByTestId("getting-started");
+  const button = (name: RegExp) => guide.getByRole("button", { name });
+  const help = button(/Hilfe und erste Schritte|Help and first steps/);
+  await button(/Morgen erinnern|Remind me tomorrow/).click();
+  await page.reload();
+  await expect(help).toBeVisible();
+  await expect(guide.locator("section")).toHaveCount(0);
+  await help.click();
+  await button(/Einführung wieder einschalten|Turn guide back on/).click();
+  await button(/Einführung starten|Start the guide/).click();
+  await expect(guide.getByRole("link")).toHaveCount(6);
+  await guide.getByRole("link", { name: /Arztbrief hochladen|Upload a letter/ }).click();
+  await button(/Zeig mir, wo|Show me where/).click();
+  await expect(page.locator('[data-guide="upload"]')).toHaveAttribute("aria-describedby", "first-step-tip");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#first-step-tip")).toHaveCount(0);
+  await help.click();
+  await button(/Einführung und Tipps ausschalten|Turn off guide and tips/).click();
+  editable = false;
+  await page.reload();
+  await expect(help).toBeVisible();
+  await expect(guide.locator("section")).toHaveCount(0);
+  await help.click();
+  await expect(guide.getByRole("link")).toHaveCount(2);
+  await expect(guide.getByRole("link", { name: /Arztbrief hochladen|Upload a letter/ })).toHaveCount(0);
+  await expect(page.locator("script[data-website-id]")).toHaveCount(0);
+});

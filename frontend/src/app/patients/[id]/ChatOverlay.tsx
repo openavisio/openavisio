@@ -93,6 +93,7 @@ export function ChatOverlay({ patientId, notice }: { patientId: string; notice: 
       else {
         const data: ChatAnswer = await res.json();
         setAnswer(data);
+        window.dispatchEvent(new Event("oa:record-changed"));
         setMessages((prev) => [...prev, { role: "assistant", content: data.answer, emergency_plan: data.emergency_plan }]);
       }
     } catch {
@@ -106,6 +107,7 @@ export function ChatOverlay({ patientId, notice }: { patientId: string; notice: 
     return (
       <button
         data-demo-action="chat-open"
+        data-guide="chat"
         onClick={() => setOpen(true)}
         aria-label={t("Title")}
         // above the MobileTabBar on mobile (ADR 030), bottom-right on desktop

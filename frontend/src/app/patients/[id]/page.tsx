@@ -1,4 +1,5 @@
 import { DemoRecordView } from "@/components/DemoAnalytics";
+import { publicDemoMeasurement } from "@/lib/demoMeasurement";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { getPatient, getCalendarFeed, getCurrentEinstufung, getConditions, getIncidents, type S } from "@/lib/api";
 import Link from "next/link";
@@ -47,7 +48,7 @@ export default async function PatientDetailsPage({ params }: { params: Promise<{
 
   return (
     <AppLayout>
-      {process.env.DEMO_MODE === "true" && process.env.UMAMI_URL && process.env.UMAMI_WEBSITE_ID && <DemoRecordView />}
+      {publicDemoMeasurement() && <DemoRecordView />}
       <Suspense>
         <CreatedBanner />
       </Suspense>

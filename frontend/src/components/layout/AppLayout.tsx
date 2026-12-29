@@ -10,6 +10,7 @@ import { PatientSectionSwitcher } from "./PatientSectionSwitcher"
 import { PatientMiniHeader } from "./PatientMiniHeader"
 import { AppFooter } from "./AppFooter"
 import { DocumentRunStatus } from "./DocumentRunStatus"
+import { GettingStarted } from "@/components/getting-started/GettingStarted"
 
 export async function AppLayout({ children }: { children: React.ReactNode }) {
   const session = await auth()
@@ -59,6 +60,7 @@ export async function AppLayout({ children }: { children: React.ReactNode }) {
               <PatientMiniHeader />
               <PatientSectionSwitcher />
               <DocumentRunStatus />
+              {process.env.DEMO_MODE !== "true" && <GettingStarted />}
               {children}
             </div>
           </div>

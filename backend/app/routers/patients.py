@@ -16,6 +16,7 @@ from app.models.user import User
 from app.schemas.erasure import ErasePatientRequest
 from app.schemas.patient import PatientCreateRequest, PatientDto, PatientUpdateRequest
 from app.services.license import PERSONAL_PATIENT_LIMIT, Tier, get_license_info
+from app.services.getting_started import GettingStarted, getting_started
 
 router = APIRouter()
 
@@ -172,6 +173,15 @@ async def upload_patient_photo(
     patient.photo_content_type = file.content_type
     await db.commit()
     return _to_dto(patient, await _favorite_ids(db, user.id))
+
+
+@router.get("/patients/{patient_id}/getting-started", response_model=GettingStarted)
+async def get_getting_started(
+    patient_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    return await getting_started(patient_id, user, db)
 
 
 @router.get("/patients/{patient_id}/photo")

@@ -86,6 +86,7 @@ export function AddMedicationPanel({ patientId, children }: { patientId: string;
       <div className="flex items-center justify-between">
         {children}
         <button
+          data-guide="medications"
           onClick={() => setOpen((v) => !v)}
           className="inline-flex items-center gap-1.5 rounded-lg bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
         >

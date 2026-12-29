@@ -139,6 +139,7 @@ export default async function DocumentDetailPage({ params }: { params: Promise<{
           </p>
           {doc.verification_status === "extracted" && (
             <Link
+              data-guide="review"
               href={`/patients/${id}/documents/${docId}/verify`}
               className="flex items-center justify-center gap-2 rounded-xl border border-primary/40 bg-primary/5 px-4 py-3 text-sm font-medium text-primary hover:bg-primary/10 transition-colors"
             >

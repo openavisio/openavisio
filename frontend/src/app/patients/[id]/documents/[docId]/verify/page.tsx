@@ -4,12 +4,14 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { notFound, redirect } from "next/navigation";
 import { VerifyForm } from "./VerifyForm";
 import { AiNotice } from "@/components/AiNotice";
+import { getTranslations } from "next-intl/server";
 
 export default async function VerifyPage({ params }: { params: Promise<{ id: string; docId: string }> }) {
   const { id, docId } = await params;
-  const [patient, doc] = await Promise.all([
+  const [patient, doc, t] = await Promise.all([
     getPatient(id).catch(() => null),
     getDocumentDetail(docId).catch(() => null),
+    getTranslations(),
   ]);
 
   if (!doc) notFound();
@@ -19,10 +21,10 @@ export default async function VerifyPage({ params }: { params: Promise<{ id: str
     <AppLayout>
       <Breadcrumb
         crumbs={[
-          { label: "Documents", href: `/patients/${id}/documents` },
-          { label: doc.file_name || "Document", href: `/patients/${id}/documents/${docId}` },
+          { label: t("Patient.Documents"), href: `/patients/${id}/documents` },
+          { label: doc.file_name || t("DocDetail.document"), href: `/patients/${id}/documents/${docId}` },
         ]}
-        current="Verify"
+        current={t("DocDetail.reviewCta")}
       />
 
       <VerifyForm docId={docId} patientId={id} extractionJson={doc.extraction_json} contentType={doc.content_type ?? ""} extractedText={doc.extracted_text ?? null} birthDate={patient?.birth_date ?? null} />

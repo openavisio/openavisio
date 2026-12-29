@@ -163,7 +163,10 @@ export function UploadPanel({ patientId, demoMode = false, compact = false }: { 
   useEffect(() => {
     if (doneCount > 0 && doneCount % 5 === 0) router.refresh();
     // the status line and the sidebar hear of the run at once, not at their next round
-    if (doneCount > 0) refreshDocumentRun(patientId);
+    if (doneCount > 0) {
+      refreshDocumentRun(patientId);
+      window.dispatchEvent(new Event("oa:record-changed"));
+    }
   }, [doneCount, router, patientId]);
 
   // Refresh document list once all uploads finish without errors
@@ -250,6 +253,7 @@ export function UploadPanel({ patientId, demoMode = false, compact = false }: { 
       <div className="flex gap-2">
         <button
           type="button"
+          data-guide="upload"
           onDragOver={onDragOver}
           onDragLeave={onDragLeave}
           onDrop={onDrop}

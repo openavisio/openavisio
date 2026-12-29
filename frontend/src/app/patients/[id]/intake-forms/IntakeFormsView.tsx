@@ -58,7 +58,7 @@ export function IntakeFormsView({ patientId, forms, children }: {
             {t("History")}
           </Link>
           {!open && (
-            <button onClick={() => setOpen(true)} className={btnCls}>
+            <button data-guide="forms" onClick={() => setOpen(true)} className={btnCls}>
               <Upload className="h-4 w-4" />
               {t("Upload")}
             </button>
