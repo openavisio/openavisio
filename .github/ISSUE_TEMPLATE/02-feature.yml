@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement to OpenAvisio.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Use fictional examples only, including in the title.
+        Leave out names, health data, documents, screenshots, logs and credentials.
+        [Report security vulnerabilities privately](https://github.com/openavisio/openavisio/security/advisories/new).
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where you get stuck using a fictional example.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: Describe the change or outcome you have in mind.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I checked that this public issue contains no personal data, health records or secrets.
+          required: true
