@@ -1,0 +1,38 @@
+name: Self-hosting help
+description: Ask about installation, upgrades or backups.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Use fictional examples only, including in the title.
+        Leave out names, health data, documents, screenshots, logs and credentials.
+        [Report security vulnerabilities privately](https://github.com/openavisio/openavisio/security/advisories/new).
+  - type: input
+    id: environment
+    attributes:
+      label: Version and setup
+      description: Include the release, platform and installation method. Omit hostnames and IP addresses.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Where did you get stuck?
+      description: Name the step and summarize the error in your own words. Do not paste logs or configuration files.
+    validations:
+      required: true
+  - type: textarea
+    id: attempts
+    attributes:
+      label: What have you tried?
+      description: List any troubleshooting steps, if applicable.
+    validations:
+      required: false
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I checked that this public issue contains no personal data, health records or secrets.
+          required: true

@@ -135,10 +135,10 @@ users you expect.
 
 ## Contributing
 
-Bug reports and ideas are welcome as issues on
-[Codeberg](https://codeberg.org/openavisio/openavisio/issues) or
-[GitHub](https://github.com/openavisio/openavisio/issues). The public repositories receive
-one snapshot per release, so please open an issue before starting on a larger change.
+Use [GitHub Issues](https://github.com/openavisio/openavisio/issues/new/choose) for bug reports,
+feature requests and self-hosting questions. Please open an issue before starting a larger change.
+Issues are public. Use fictional examples and leave out personal information, health records,
+screenshots, logs and credentials. [Report security vulnerabilities privately](SECURITY.md).
 [Development](docs/development.md) explains how to run the project from source.
 
 ## License
